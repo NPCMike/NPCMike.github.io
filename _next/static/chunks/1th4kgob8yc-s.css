@@ -36,3 +36,14 @@
   .blog-shell .article-panel { border-radius:12px; padding:clamp(14px,4vw,24px); }
   .blog-shell .article-panel .prose { font-size:16px; }
 }
+
+/* NPCMike: integrated research index — scoped to the original list containing research cards. */
+.notes:has(.post-list a[href^="/series/"]) .article-tools{position:sticky;top:64px;z-index:3;padding:.75rem;border:1px solid #d7e4f344;border-radius:12px;background:rgba(10,16,25,.94);backdrop-filter:blur(12px)}
+.notes:has(.post-list a[href^="/series/"]) .post-list{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem}
+.notes .post-list .post-link[href^="/series/"]{height:100%;grid-template-columns:1fr auto;padding:1rem 1.1rem;align-items:center}
+.notes .post-list .post-link[href^="/series/"] .post-thumbnail{display:none}
+.notes .post-list .post-link[href^="/series/"] .post-copy{min-width:0;overflow-wrap:anywhere;padding:.1rem 0}
+.notes .post-list .post-link[href^="/series/"] .tags{flex-wrap:wrap}
+.notes .post-list .post-link[href^="/series/"] .post-arrow{grid-column:2;grid-row:1;align-self:center}
+@media(min-width:820px){.notes:has(.post-list a[href^="/series/"]) .post-list{grid-template-columns:repeat(2,minmax(0,1fr))}.notes:has(.post-list a[href^="/series/"]) .post-list>li:not(:has(a[href^="/series/"])){grid-column:1/-1}}
+@media(max-width:699px){.notes:has(.post-list a[href^="/series/"]) .article-tools{position:static}}
