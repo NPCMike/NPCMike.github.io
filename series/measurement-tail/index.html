@@ -4,7 +4,7 @@
 <meta property="og:title" content="平均值沒變，為什麼有人覺得更新變慢？"><meta property="og:description" content="把「每次都慢」和「偶爾卡很久」分開檢查。"><meta property="og:url" content="https://npcmike.com/series/measurement-tail/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 19 / 20 · 短讀</span></p><h1>平均值沒變，為什麼有人覺得更新變慢？</h1><p class="summary">把「每次都慢」和「偶爾卡很久」分開檢查。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 19 / 20 · 研究教學</span></p><h1>平均值沒變，為什麼有人覺得更新變慢？</h1><p class="summary">把「每次都慢」和「偶爾卡很久」分開檢查。</p><h2>摘要</h2>
 <p>假設桌面程式更新後，團隊檢查匯出速度，兩個版本的平均時間都是一百毫秒，卻有人說新版經常卡一下。先別急著把抱怨歸因於心情，也不要用最慢的一筆就宣布新版出了大問題。這篇用兩份刻意設計的紀錄，檢查等候時間如何分配給不同使用者，再練習替新版本訂出可讀的驗收條件。案例只需要 Python，不必真的進行任何下載或耗時操作。觀察重點是把「總體沒變」和「有人等更久」分開測量。</p>
 <h2>問題與假設</h2>
 <p>平均值可以回答固定次數的操作合起來花了多久。它把所有等待加總後平均分給每一次操作，不保留哪一筆最慢，甚至不會告訴你那些慢的操作是連著出現，還是零星分布。假設舊版的一百次匯出都花一百毫秒，而新版有九十次花五十毫秒，剩下十次各花五百五十毫秒。消耗的等待總和都是一萬毫秒，平均數會是同一個數字。可是舊版的人每次都看到差不多的畫面，新版的人則偶爾會覺得進度停了一會。這不是計算錯誤，而是拿了不適合的統計量去回答另一個問題。</p>

@@ -4,7 +4,7 @@
 <meta property="og:title" content="做個資源 HUD，不用去碰遊戲記憶體"><meta property="og:description" content="用自己的遊戲狀態 API 做合法的顯示層。"><meta property="og:url" content="https://npcmike.com/series/mod-overlay-official/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 06 / 20 · 短讀</span></p><h1>做個資源 HUD，不用去碰遊戲記憶體</h1><p class="summary">用自己的遊戲狀態 API 做合法的顯示層。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 06 / 20 · 研究教學</span></p><h1>做個資源 HUD，不用去碰遊戲記憶體</h1><p class="summary">用自己的遊戲狀態 API 做合法的顯示層。</p><h2>摘要</h2>
 <p>自製遊戲的資源提示可以由遊戲自己發布事件，再讓裝在同一個專案的模組在指定的介面畫出數字。本文以練習場的藍色能量為例，研究怎麼做到晚開的面板先看到目前值、事件多時不塞滿畫面、離開場景後不留下舊資料。我們會定義事件格式，做一個純 Python 的資料層與觀測层，再講清楚放進圖形引擎時還有哪些步驟。</p>
 <h2>問題：面板顯示的是遊戲狀態，還是自己的猜測？</h2>
 <p>最直覺的做法是按下施法鍵時，讓 HUD 自己把能量減掉。但遊戲可能因為冷卻還沒結束而拒絕施法，也可能吃到回復道具。面板自行累加一次，按鈕又管一次，總有一個人忘了同步。應先決定誰是能量的唯一寫入者。這裡由遊戲的資源管理器計算支付成功與否，成功後才把完整的新值送給觀測者。面板接到事件只讀數據，不持有能量修改權。</p>

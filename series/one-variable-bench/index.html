@@ -4,7 +4,7 @@
 <meta property="og:title" content="不同機器跑出不同時間，先別怪編譯器"><meta property="og:description" content="用配對測試把版本和環境分開。"><meta property="og:url" content="https://npcmike.com/series/one-variable-bench/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 02 / 20 · 深讀</span></p><h1>不同機器跑出不同時間，先別怪編譯器</h1><p class="summary">用配對測試把版本和環境分開。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 02 / 20 · 研究教學</span></p><h1>不同機器跑出不同時間，先別怪編譯器</h1><p class="summary">用配對測試把版本和環境分開。</p><h2>摘要</h2>
 <p>一位同事說新版工具快了一倍，另一位卻說根本沒變。他們都貼了終端機輸出，但各自用了不同機器與不同大小的檔案。本篇把這個爭論縮成一個可以直接量的問題：把相同大小的資料交給同一個 Python 程式處理，只替換其中一段作法，測到的差多少？實驗在同一次執行內輪流測兩個版本，再逐步檢查兩者工作內容與量測區間。最後可以寫出有明確比較對象的結論，而不用報一個看起來漂亮的固定倍率。</p>
 <h2>問題：如果差異不只一個，就不知道該歸到誰頭上</h2>
 <p>要比較程式速度，先寫下兩份作法應提供同樣的結果。假如第一份把所有資料都處理過，第二份只碰前一半，第二份再快也無法拿來當第一份的改良版。實務上常見的差異包括輸入規格、資料大小、是否先載入記憶體、作業系統版本、背景工作，以及實際起訖點。你可以日後逐項設計測試，不能在第一天同時改程式、換機器、拿另一份測試檔，然後把差異全算給編譯器。</p>

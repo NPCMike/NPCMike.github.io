@@ -4,7 +4,7 @@
 <meta property="og:title" content="都是 x86-64，為什麼第一個參數不在同一個暫存器？"><meta property="og:description" content="拿兩個整數參數的自寫 add 函式比較。"><meta property="og:url" content="https://npcmike.com/series/reverse-x64-abi/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 07 / 20 · 短讀</span></p><h1>都是 x86-64，為什麼第一個參數不在同一個暫存器？</h1><p class="summary">拿兩個整數參數的自寫 add 函式比較。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 07 / 20 · 研究教學</span></p><h1>都是 x86-64，為什麼第一個參數不在同一個暫存器？</h1><p class="summary">拿兩個整數參數的自寫 add 函式比較。</p><h2>摘要</h2>
 <p>看相似的組合語言時，讀者常把同一個暫存器當成永遠相同的角色。其實 CPU 提供暫存器和指令，函式介面如何把參數送出去，還要遵守平台的呼叫慣例。本文以三個整數參數的小函式為例，比較 Windows x64 與 System V AMD64 兩種常見介面。重點不是記住一長串暫存器名稱，而是建立一個讀圖順序：先標呼叫當下的參數，再看被呼叫端接收後如何搬運，最後才為反組譯圖加人類看得懂的註解。</p>
 <h2>研究問題：暫存器是硬體資源，還是欄位名稱？</h2>
 <p>假設試算表函式叫 score，第一個參數是基數，第二個是加權量，第三個是最後加上的小費。讀某一份反組譯時，看到函式一進去先用一個暫存器做加法。你能否光靠它的名稱判定這是基數？不行。需要先確定程式建置的目標平台、函式邊界是否正確，以及第一個操作有沒有在把值搬到另一個地方。暫存器本來就可能在一個函式中多次重用；其角色必須從觀察位置和程式規約一起推導。</p>

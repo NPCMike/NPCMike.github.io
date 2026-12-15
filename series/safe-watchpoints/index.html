@@ -4,7 +4,7 @@
 <meta property="og:title" content="誰改了這個數值？用監看點，不用到處加 printf"><meta property="og:description" content="對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。"><meta property="og:url" content="https://npcmike.com/series/safe-watchpoints/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 12 / 20 · 短讀</span></p><h1>誰改了這個數值？用監看點，不用到處加 printf</h1><p class="summary">對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 12 / 20 · 研究教學</span></p><h1>誰改了這個數值？用監看點，不用到處加 printf</h1><p class="summary">對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。</p><h2>摘要</h2>
 <p>程式最後顯示「佇列剩三筆」，而你記得只載入兩筆，通常會先在每個可能更新佇列的函式加一條日誌。當來源很多，這種作法難以確定有沒有漏掉某條路徑。監看點反過來從資料開始：先認出哪一個變數需要解釋，再請除錯器在它的值改變時停住。本文用一支只有三項正常工作的本機程式，逐次核對新舊值、在哪個呼叫鏈更新、是否符合預期。結果可以變成精確 bug 紀錄，也能讓你知道什麼時候反而該換成日誌或測試。</p>
 <h2>研究問題</h2>
 <p>面對一個確定被更新但不知道由誰更新的資料，依照資料設中斷與依照某個函式設中斷，有什麼差別？前者需要知道真正的變數和它的存活區間，但不要求你猜對是哪個函式先出手；後者很適合已知可疑位置的情形，卻可能完全沒走到另外一個更新來源。我們固定一份有工具資訊的可執行檔，監看一個未啟動其他執行緒的全域變數，避開區域變數已離開或暫存器被最佳化等額外情況。之後才把技術帶回實際專案。</p>

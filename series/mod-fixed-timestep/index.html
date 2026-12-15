@@ -4,7 +4,7 @@
 <meta property="og:title" content="幀率不同，為什麼同一段跳躍會走樣？"><meta property="og:description" content="對照畫面更新、模擬 tick 與操作取樣。"><meta property="og:url" content="https://npcmike.com/series/mod-fixed-timestep/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 10 / 20 · 短讀</span></p><h1>幀率不同，為什麼同一段跳躍會走樣？</h1><p class="summary">對照畫面更新、模擬 tick 與操作取樣。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 10 / 20 · 研究教學</span></p><h1>幀率不同，為什麼同一段跳躍會走樣？</h1><p class="summary">對照畫面更新、模擬 tick 與操作取樣。</p><h2>摘要</h2>
 <p>自製平台遊戲的角色在某台電腦能過第一關，換一台跑得比較慢的就永遠跳不上去。不必先怪鍵盤，先查角色的位置運算是不是每畫一幀就移動一次。本文以整數位置建一段小型跳躍，對照不同的畫面更新序列，並把物理、輸入與呈現三件事分開，方便讀者對自己的專案做同樣的核對。</p>
 <h2>問題：一秒經過幾步？</h2>
 <p>如果每多畫一幀就執行一次位置運算，能畫一百二十幀的電腦在一秒裡做的事情，比只能畫六十幀的多一倍。若角色平移是每步加一，它會同樣速度跳完整段運動，但現實時間早一倍結束，仍違反遊戲規則。若同時混入另一個每秒更新的冷卻計時器，甚至可能讓某台電腦同一秒多踩幾塊平台，產生遊戲內容根本不一樣的結果。比較前要先確定你想量的是遊戲場景內的時間、幾個模擬步，還是實際鐘錶經過多久，不能把三種敘述混為一談。</p>

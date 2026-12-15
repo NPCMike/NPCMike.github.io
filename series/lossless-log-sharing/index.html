@@ -4,7 +4,7 @@
 <meta property="og:title" content="把日誌變得可以分享，又不把線索抹掉"><meta property="og:description" content="先定義誰看得見，再決定需要保留哪些欄位。"><meta property="og:url" content="https://npcmike.com/series/lossless-log-sharing/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 14 / 20 · 短讀</span></p><h1>把日誌變得可以分享，又不把線索抹掉</h1><p class="summary">先定義誰看得見，再決定需要保留哪些欄位。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 14 / 20 · 研究教學</span></p><h1>把日誌變得可以分享，又不把線索抹掉</h1><p class="summary">先定義誰看得見，再決定需要保留哪些欄位。</p><h2>摘要</h2>
 <p>同事想請你看一份匯出失敗的日誌。他先把人名和檔案路徑全部改成星號，你收到後只知道某人讀某個檔案失敗了三次，不知道那是同一個人重試、三個人同時碰到問題，還是兩個工作指向同一路徑。這篇用五筆假資料演示另一種交接：去掉不必對外給的原始值，同時保留能串起事件的對應關係。最後用兩個對照檢查交付內容：接收的人可否回答預定的研究問題、是否還能在明文中找到被移除的欄位。</p>
 <h2>問題：移掉身份後，要保留哪種關聯？</h2>
 <p>假設要回答的問題是「甲第一次失敗後，有沒有重試同一個工作？」回答這題不需要知道甲的真名或家目錄，也不需要完整命令參數。可是如果把每一列的名字都換成同一組星號，就會令不同的人變成同一個。反之，如果每一筆都換成不同的任意值，同一個人跨兩次操作的關係也被抹掉。先寫下接收者要分得出哪些事，才知道應該保留一致代號，還是可以直接把整欄去掉。資料共享前的一句「打碼」不夠具體，因為打完連原本想看的線索也可能消失。</p>

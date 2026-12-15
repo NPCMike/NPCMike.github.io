@@ -4,7 +4,7 @@
 <meta property="og:title" content="一台電腦的告警，何時該擴大到帳號與其他主機？"><meta property="og:description" content="先定義相關性，再從端點、身分及時間窗檢查。"><meta property="og:url" content="https://npcmike.com/series/scope-hosts-accounts/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 16 / 20 · 短讀</span></p><h1>一台電腦的告警，何時該擴大到帳號與其他主機？</h1><p class="summary">先定義相關性，再從端點、身分及時間窗檢查。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 16 / 20 · 研究教學</span></p><h1>一台電腦的告警，何時該擴大到帳號與其他主機？</h1><p class="summary">先定義相關性，再從端點、身分及時間窗檢查。</p><h2>摘要</h2>
 <p>一台電腦有告警，調查半徑要畫多大？查得太窄可能漏掉共同依賴，查得太廣會讓同事追很多不相干的事件，還可能曝露不必要的資料。這篇文章以合成的端點、登入和部署紀錄教讀者用能驗證的關聯擴張範圍。每擴一層，要寫清楚是同一帳號、同一發行作業、同一裝置，還是只有時間接近。這套方法的成果不是一個看起來精確的受害數字，而是一張有證據層級和停下條件的調查清單。</p>
 <h2>研究問題與背景</h2>
 <p>假設你知道 A 電腦上有一份異常通知，也知道執行當時的登入身分。並不因此知道該身分受到控制，因為合法流程也常經同一個帳號執行。業務需要決定是只處理一台設備，還是檢查此帳號在其他地方的活動。能支撐擴大的線索包括：同一工作階段實際橫跨了多台設備、資料存取平台有對應的事件、或共同部署作業可能同時影響其他分組。設備測到相同名稱的程式則弱得多，特別是那個名字本來就常見時。</p>

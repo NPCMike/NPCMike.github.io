@@ -4,7 +4,7 @@
 <meta property="og:title" content="找到「完成」字串之後，怎麼確認真的用到它？"><meta property="og:description" content="自製匯出工具有「完成」與「正在儲存」兩個訊息。"><meta property="og:url" content="https://npcmike.com/series/reverse-strings-xrefs/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 13 / 20 · 短讀</span></p><h1>找到「完成」字串之後，怎麼確認真的用到它？</h1><p class="summary">自製匯出工具有「完成」與「正在儲存」兩個訊息。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 13 / 20 · 研究教學</span></p><h1>找到「完成」字串之後，怎麼確認真的用到它？</h1><p class="summary">自製匯出工具有「完成」與「正在儲存」兩個訊息。</p><h2>摘要</h2>
 <p>看到執行檔裡的文字，像是拿到一張線索卡。它能指出下一步到哪裡看，卻不能獨立證明程式曾顯示這段字。本文建立一個只有兩種狀態的教學程式，故意保留一段永遠不印出的訊息，再把「檔案包含字串」「某處引用字串」「這次執行顯示字串」分開驗證。最後用同一段訊息可能被多處共用的例子，說明為什麼查交叉引用時不能只挑第一筆。</p>
 <h2>研究問題：你到底想判斷哪件事？</h2>
 <p>逆向筆記寫「發現提示字串」應該補一句自己怎麼發現的。是從純文字掃描器看見連續的可列印字元？是從反組譯圖看見某條指令取得它的地址？還是從一次操作看見終端真的輸出？這些都可以是好的觀察，但互相不能替代。一個測試用訊息可能被編進成品卻沒有可行的執行路徑；一個函式可取得訊息地址也可能只傳給別人，最後決定不用它。若問的是「哪個輸入能顯示這句話」，必須至少有一項關於實際輸出的觀察，而不是把檔案字串表當成畫面記錄。</p>

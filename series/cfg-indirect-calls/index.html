@@ -4,7 +4,7 @@
 <meta property="og:title" content="Control Flow Guard 管的是哪種呼叫？"><meta property="og:description" content="別把 Windows CFG 和反組譯器畫出的控制流程圖當成同一個東西。"><meta property="og:url" content="https://npcmike.com/series/cfg-indirect-calls/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 18 / 20 · 短讀</span></p><h1>Control Flow Guard 管的是哪種呼叫？</h1><p class="summary">別把 Windows CFG 和反組譯器畫出的控制流程圖當成同一個東西。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 18 / 20 · 研究教學</span></p><h1>Control Flow Guard 管的是哪種呼叫？</h1><p class="summary">別把 Windows CFG 和反組譯器畫出的控制流程圖當成同一個東西。</p><h2>摘要</h2>
 <p>Windows 的 Control Flow Guard 常被縮寫成 CFG，容易和逆向工具畫的控制流程圖撞名。前者是編譯器和系統合作的完整性防護，後者是幫人理解路徑的圖。本文使用一個含有兩種報表格式工作的微軟編譯器範例，讓呼叫目標從合法候選中選取，再核對建置旗標和可執行檔的載入設定。重點是理解間接呼叫為什麼不同於直接呼叫、哪些欄位能支持成品宣稱，以及為什麼正常路徑跑得通也不能單獨證明所有模組都開啟同一策略。</p>
 <h2>研究問題</h2>
 <p>當一個程式透過函式指標去執行工作，編譯器與系統如何合作，辨認這類控制轉移中的合理目的地？我們不以嘗試執行錯誤指標做驗收。實驗的對照選兩種合法的報表操作，驗證輸入如何決定回呼、資料從哪裡走，以及建置產物是否宣告由系統執行需要的檢查。最少應記三件事：源碼上的間接呼叫點、工具顯示的成品防護、正常輸出。這些證據合在一起才回答「有這個功能，也知道載入時可檢查一些目的地」。</p>

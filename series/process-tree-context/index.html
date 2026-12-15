@@ -4,7 +4,7 @@
 <meta property="og:title" content="行程樹不是血統證明，卻是很好的問題清單"><meta property="og:description" content="每一條親子連線都拿來問「這條路徑對這台電腦合理嗎？」"><meta property="og:url" content="https://npcmike.com/series/process-tree-context/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 08 / 20 · 短讀</span></p><h1>行程樹不是血統證明，卻是很好的問題清單</h1><p class="summary">每一條親子連線都拿來問「這條路徑對這台電腦合理嗎？」</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 08 / 20 · 研究教學</span></p><h1>行程樹不是血統證明，卻是很好的問題清單</h1><p class="summary">每一條親子連線都拿來問「這條路徑對這台電腦合理嗎？」</p><h2>摘要</h2>
 <p>行程樹把幾十筆啟動記錄整理成可以快速閱讀的圖。它最適合回答「畫面中有哪些關聯值得查」，不適合直接回答「誰是攻擊者」。維運工具排程、應用程式介面和資料收集的落差，都會影響你看到的父子關係。本文以三份縮小的合成紀錄建立一張圖，將設備上的啟動關聯、業務文件上的預期行為、只有時間接近的動作拆開，練習把樹轉成一張真正能分派的調查清單。</p>
 <h2>問題與資料模型</h2>
 <p>看著安全產品的樹，很容易把父行程和產生意圖的人混為一談。比如一個維運元件下面出現安裝器，合理的初步問題是「這次安裝是否符合發布工作」，而不是直接寫下某位管理者透過維運元件對設備做了動作。行程生命週期和身分操作是不同層次的問題；前者來自系統遙測，後者要對照可用的驗證、工單和工作階段證據。另一方面，即使圖裡只有不熟的元件，也不能靠外觀補成一條完整的因果關係。</p>

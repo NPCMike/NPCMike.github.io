@@ -4,7 +4,7 @@
 <meta property="og:title" content="Mod 的 1.5 不等於遊戲支援 1.5"><meta property="og:description" content="用兩組版本回答「跑哪版、壞了找誰」。"><meta property="og:url" content="https://npcmike.com/series/mod-manifest-version/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 16 / 20 · 短讀</span></p><h1>Mod 的 1.5 不等於遊戲支援 1.5</h1><p class="summary">用兩組版本回答「跑哪版、壞了找誰」。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 16 / 20 · 研究教學</span></p><h1>Mod 的 1.5 不等於遊戲支援 1.5</h1><p class="summary">用兩組版本回答「跑哪版、壞了找誰」。</p><h2>摘要</h2>
 <p>自製遊戲支援外部資料模組後，最常見的回報不是不能下載，而是裝進去才發現版本不對。模組已經發到 1.5，遊戲也顯示 1.5，兩個數字乍看很像，卻無法保證它們能對話。這篇把模組包版本、遊戲版本和模組接口版本分開，為一個自製農場的作物資料建立清單和驗收案例。</p>
 <h2>問題：兩個相同的數字，是同一份契約嗎？</h2>
 <p>遊戲更新可能只處理角色動畫，也可能改了模組能呼叫的接口。前者不一定影響模組，後者則可能使舊模組讀不到資料。相對地，模組作者從 1.4 發到 1.5，有可能只是改一張圖。若兩邊都用自己的時程發布，兩個版本號就沒有義務同步。使用者需要知道的不是「我現在用了多少」，而是「這個包依賴的是哪個接口、這個遊戲實際提供的是哪個接口」。</p>

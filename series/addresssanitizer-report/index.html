@@ -4,7 +4,7 @@
 <meta property="og:title" content="ASan 報告先讀哪三段？"><meta property="og:description" content="先看不合法存取位置，再看配置和釋放，最後才看後續崩潰。"><meta property="og:url" content="https://npcmike.com/series/addresssanitizer-report/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 09 / 20 · 深讀</span></p><h1>ASan 報告先讀哪三段？</h1><p class="summary">先看不合法存取位置，再看配置和釋放，最後才看後續崩潰。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 09 / 20 · 研究教學</span></p><h1>ASan 報告先讀哪三段？</h1><p class="summary">先看不合法存取位置，再看配置和釋放，最後才看後續崩潰。</p><h2>摘要</h2>
 <p>記憶體診斷最容易浪費時間的一步，是盯著第一行的十六進位位址，卻沒有看清楚報告描述的時間順序。AddressSanitizer 的一則紀錄可能同時包含觸發事件、當時呼叫鏈、與該塊資源建立或離開的路徑。這些資料通常分開呈現，不是依照現實發生順序排列。本篇不需產生崩潰：我們用一份手寫且明確標示的例示摘要練習讀取，再把一個正常程式編入診斷工具，確認建置設定與測試輸出。目的在於讀得出第一份調查假設，並知道核對哪一條資源契約。</p>
 <h2>研究問題</h2>
 <p>一份報告顯示「某次讀取落在先前已結束的資源」，是在哪一行修正？直接刪掉讀取可能掩蓋功能，也可能確實使命令不再有用途，因此必須先畫出兩個角色：負責持有資料的模組，以及讀取它的工作。把讀取現場、清理現場與建立現場的三段資訊分開整理，再決定哪個介面要改，而不是一股腦把所有位置當成根因。沒有列出其中一段時，要保留未知，避免為了把表格填滿虛構證據。</p>

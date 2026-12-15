@@ -4,7 +4,7 @@
 <meta property="og:title" content="域名、IP、雜湊會老：IOC 不該永遠封鎖"><meta property="og:description" content="以來源、可信度和有效期限管理指標。"><meta property="og:url" content="https://npcmike.com/series/ioc-aging/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 12 / 20 · 短讀</span></p><h1>域名、IP、雜湊會老：IOC 不該永遠封鎖</h1><p class="summary">以來源、可信度和有效期限管理指標。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 12 / 20 · 研究教學</span></p><h1>域名、IP、雜湊會老：IOC 不該永遠封鎖</h1><p class="summary">以來源、可信度和有效期限管理指標。</p><h2>摘要</h2>
 <p>安全團隊常互相分享域名、位址或檔案雜湊作為調查提示。這些項目對特定時段的案件可能有用，卻不是永久分類。一個共用位址被重新分配後，持續封鎖可能先傷到合法服務；同一個程式重新打包後，過去的雜湊也未必還能找到它。本文做一個低成本的桌上練習，用三筆假造指標和兩段更新日期，比較永久封鎖和經過覆核的處置在行動價值與錯誤警示上有什麼差異。</p>
 <h2>問題：固定值會發生什麼變化？</h2>
 <p>入侵指標通常兼具兩層含義：表面的值，以及有人在某個案件、時段、環境中觀察到的活動。同一個 IP 可在同一時段服務很多網站，也可能過一陣子被分配給別的租戶；同一個域名可能切換營運用途、控制人和解析設定。檔案雜湊本身不會隨時間改變，而是那份檔案是否仍為當前環境中的相關指標，會隨新版本、重新包裝、軟體普及度和誤報資訊而變。某份二進位如果多年後仍是組織需要注意的已知檔案，完全可以保留其偵測價值，但不要把所有指標一律視為具有相同壽命。</p>

@@ -4,7 +4,7 @@
 <meta property="og:title" content="把 sub_401000 改名之前，先寫下哪三句？"><meta property="og:description" content="自製行事曆裡，某函式收兩個整數，輸入 31 和 30 得到 30，輸入 12 和 30 得到 12。"><meta property="og:url" content="https://npcmike.com/series/reverse-unknown-function-names/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 14 / 20 · 短讀</span></p><h1>把 sub_401000 改名之前，先寫下哪三句？</h1><p class="summary">自製行事曆裡，某函式收兩個整數，輸入 31 和 30 得到 30，輸入 12 和 30 得到 12。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 14 / 20 · 研究教學</span></p><h1>把 sub_401000 改名之前，先寫下哪三句？</h1><p class="summary">自製行事曆裡，某函式收兩個整數，輸入 31 和 30 得到 30，輸入 12 和 30 得到 12。</p><h2>摘要</h2>
 <p>反組譯器用位址替未知函式編號，這是沒有名字時很方便的起點。真正的難題，是要不要把名稱換成自己想像的用途。一個過度肯定的名字會沿著所有交叉引用出現，閱讀者很快就忘了它本來只是猜測。本文用一組手工設計的商品資料與兩個呼叫位置，示範改名以前要寫的三句：這個函式確定做了什麼、它在哪些條件下被使用、以及哪個觀察會迫使我們改名。最後把錯誤命名造成的誤判拆開，讓讀者能留下更有用的研究筆記。</p>
 <h2>研究問題：名字要描述事實，還是你的故事？</h2>
 <p>當人看到一個陌生函式與兩個輸入，通常會試著替它補一個目的。這是合理的閱讀技巧：沒有暫時名字，筆記中的「那個函式」會愈來愈多。問題不是不准取名，而是應該標明名稱從哪來。若取名的依據只是一行算式，名稱就不宜承諾一整套商業流程。這點在研究資料格式或控制流程時尤其重要，因為後面的推理往往直接使用前面寫過的名字。用詞偏離事實一次，下游筆記可能把偏差放大成實作需求。</p>

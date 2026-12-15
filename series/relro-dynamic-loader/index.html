@@ -4,7 +4,7 @@
 <meta property="og:title" content="RELRO 讓哪一段在載入後變唯讀？"><meta property="og:description" content="看 ELF 防護報表時，重點是載入過程，不是替縮寫背答案。"><meta property="og:url" content="https://npcmike.com/series/relro-dynamic-loader/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 17 / 20 · 短讀</span></p><h1>RELRO 讓哪一段在載入後變唯讀？</h1><p class="summary">看 ELF 防護報表時，重點是載入過程，不是替縮寫背答案。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 17 / 20 · 研究教學</span></p><h1>RELRO 讓哪一段在載入後變唯讀？</h1><p class="summary">看 ELF 防護報表時，重點是載入過程，不是替縮寫背答案。</p><h2>摘要</h2>
 <p>報告寫「這個檔案開了 RELRO」時，最好再寫出具體證據。這項防護不是一個讓整份程序記憶體變唯讀的總開關，而是要求載入器在完成對應準備工作後，將指定範圍改為唯讀。它通常和符號何時解析相關，因此只看一行包含 RELRO 的文字，不能把「較多資料在啟動時就完成」的判斷也一起打勾。本文用同一個讀取固定報表標題的小程式，建立兩個都啟用 RELRO 的正常成品，對照程式標頭、動態欄位和啟動結果。</p>
 <h2>研究問題</h2>
 <p>要怎麼用可重查的檔案證據說明某個動態連結成品採用哪種 RELRO 設定？至少有兩項：成品有沒有要求指定範圍在載入後轉為唯讀，以及這份成品是否要求在啟動時完成繫結。兩件事有不同欄位，不能以另一個產物或配置檔的選項文字代替成品檢查。本篇固定同一個程式和執行環境，兩種建置只差在是否要求立即繫結。觀察結束後要能寫出看了哪些欄位、能證明什麼、下一步要核對哪個工件，不追求看起來漂亮的一列 PASS。</p>

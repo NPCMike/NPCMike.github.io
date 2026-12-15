@@ -4,7 +4,7 @@
 <meta property="og:title" content="反編譯看起來像 C，能直接當成原始碼嗎？"><meta property="og:description" content="假設工具把玩具函式的參數標成 int*。"><meta property="og:url" content="https://npcmike.com/series/reverse-pseudocode-check/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 12 / 20 · 深讀</span></p><h1>反編譯看起來像 C，能直接當成原始碼嗎？</h1><p class="summary">假設工具把玩具函式的參數標成 int*。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 12 / 20 · 研究教學</span></p><h1>反編譯看起來像 C，能直接當成原始碼嗎？</h1><p class="summary">假設工具把玩具函式的參數標成 int*。</p><h2>摘要</h2>
 <p>反編譯工具常把許多指令整理成像 C 的程式，讀起來省時間，也容易讓人忘了畫面是分析產物。本文從一段判斷兩個商品數量差距的小程式出發，比較兩種看來都合理的高階解讀。用明確的位元寬度、算式和四組輸入，檢查哪些說法被指令支持，哪些只是在工具尚無足夠資訊時採用的顯示選擇。練習包括從擬似碼退回反組譯、看呼叫處、處理算式與型別差異，最後把一條目前有證據的結論寫進研究筆記。</p>
 <h2>研究問題：工具輸出保留的究竟是什麼？</h2>
 <p>機器指令要求處理器在指定位置執行指定的運算。原始碼還包含變數名稱、註解、作者選擇的型別、組織方式與許多可替換的寫法。在最後輸出中，有些資訊可能經由符號或除錯資料留下，有些沒有。反編譯會利用分支、參數規則、記憶體讀取等線索拼回比較容易閱讀的形式，卻不能保證唯一還原作者的檔案。兩份不同的高階來源甚至可能導出同一段目前觀察到的程式碼。</p>

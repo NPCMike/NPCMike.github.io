@@ -4,7 +4,7 @@
 <meta property="og:title" content="匯入素材前先給預覽，比復原還便宜"><meta property="og:description" content="替自己的關卡編輯器設計兩段式匯入。"><meta property="og:url" content="https://npcmike.com/series/mod-import-preview/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 15 / 20 · 短讀</span></p><h1>匯入素材前先給預覽，比復原還便宜</h1><p class="summary">替自己的關卡編輯器設計兩段式匯入。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 15 / 20 · 研究教學</span></p><h1>匯入素材前先給預覽，比復原還便宜</h1><p class="summary">替自己的關卡編輯器設計兩段式匯入。</p><h2>摘要</h2>
 <p>一個自製關卡編輯器接到一批作者畫的小圖和道具設定，原本按下「匯入」就改寫專案。若其中一筆名稱撞到既有道具，或有一張圖片尺寸不對，維護者只好翻回去找哪些東西被動過。本文做一個只處理自家樣本的匯入預覽：先擬清單、辨認新增與衝突、顯示資產對照，再說明如何只在確認之後提交。測試要看的是預覽與實際改動是否一致，不只是畫面有沒有預覽按鈕。</p>
 <h2>問題：先按了再復原，究竟要復原哪些東西？</h2>
 <p>編輯器若只在失敗時顯示「有一張圖讀不到」，使用者很難判斷前面四張有沒有進去。圖檔可能已複製、索引可能已重寫、已開啟的畫面還可能顯示快取。一個復原鍵要把整組變動倒回去才能令人放心；只把檔案移回原地，若索引仍參考新名稱，回去打開專案還是壞的。這就是為什麼在寫第一份資料前，先列採取哪些動作通常比較容易。預覽不應隱含副作用，使用者關掉視窗就能回到未改動的狀態。</p>

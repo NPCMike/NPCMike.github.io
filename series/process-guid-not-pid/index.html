@@ -4,7 +4,7 @@
 <meta property="og:title" content="PID 重複了，怎麼避免把兩個行程當成同一個？"><meta property="og:description" content="以合成事件示範 ProcessGuid 的價值，以及它補不了哪些空白。"><meta property="og:url" content="https://npcmike.com/series/process-guid-not-pid/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 07 / 20 · 深讀</span></p><h1>PID 重複了，怎麼避免把兩個行程當成同一個？</h1><p class="summary">以合成事件示範 ProcessGuid 的價值，以及它補不了哪些空白。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 07 / 20 · 研究教學</span></p><h1>PID 重複了，怎麼避免把兩個行程當成同一個？</h1><p class="summary">以合成事件示範 ProcessGuid 的價值，以及它補不了哪些空白。</p><h2>摘要</h2>
 <p>系統的行程識別號 PID 在行程結束後可能重新分配。將一週的設備事件依 PID 群組，很容易把本來沒有關係的讀檔和上網併成一個可疑行程。本篇用人造事件比較「依 PID 合併」「依主機和行程識別合併」兩種方法。實作用 Python 標準函式庫重算分組，不須啟動 Windows 事件收集器。最後討論來源缺欄位時能做的次佳判讀，以及什麼時候應該把兩筆證據標為未能連結。</p>
 <h2>問題：某個程式，還是某次執行？</h2>
 <p>先分清楚執行檔、行程和遙測事件。磁碟上的程式可以啟動多次，每次都對應一個行程實例。有相同程式路徑的兩個啟動，不一定可以混算；反過來，檔案換名字也不是你判斷身分的唯一根據。PID 主要服務作業系統當下的行程管理。同一個數字在不同主機明顯可能同時存在，在同一主機的不同生命週期也可能出現。Sysmon 提供用於事件關聯的 Process GUID，能在收集到、且資料未被轉換遺失該欄的前提下，區分重用相同 PID 的行程。本文用短字串代替實際的 GUID 格式，以免閱讀被一長串識別值干擾。</p>

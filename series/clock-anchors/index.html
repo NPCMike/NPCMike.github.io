@@ -4,7 +4,7 @@
 <meta property="og:title" content="把兩份紀錄排在一起前，先找共同的時間錨點"><meta property="og:description" content="時區一致也不保證兩台機器的時鐘一致。"><meta property="og:url" content="https://npcmike.com/series/clock-anchors/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 07 / 20 · 短讀</span></p><h1>把兩份紀錄排在一起前，先找共同的時間錨點</h1><p class="summary">時區一致也不保證兩台機器的時鐘一致。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 07 / 20 · 研究教學</span></p><h1>把兩份紀錄排在一起前，先找共同的時間錨點</h1><p class="summary">時區一致也不保證兩台機器的時鐘一致。</p><h2>摘要</h2>
 <p>前端紀錄顯示使用者剛按下按鈕，伺服器的完成訊息卻出現在更早以前。兩邊日誌都沒有說謊；只是原先的時間不一定在同一套刻度上。這篇做兩份帶共同事件編號的人工紀錄，先從已知對應找出固定時間差，再檢查後續一個錨點是否仍和預測相符。最後還要故意加入一筆不合的錨點，體會一個漂亮的排序不見得就是真實的先後順序。讀者只需 Python，也可全程用紙筆核對。</p>
 <h2>問題：同樣寫著十點，不代表是同一個十點</h2>
 <p>在單機上，量一段工作花多久，通常能直接用同一個時鐘前後相減。但跨機器合併紀錄時，常見混淆不只一個。先看時間有沒有時區，因為一份寫台灣本地，一份寫協調世界時，顯示的時刻本來就不同；把它們換成同一個時區後，兩台機器的時鐘仍可能沒有走得一樣快或一樣準。更麻煩的是，伺服器事件送到收集器的時間未必就是事件真正發生的時間。三個問題都能讓畫面看起來「跑到前面」，但修法不一樣。</p>

@@ -4,7 +4,7 @@
 <meta property="og:title" content="目錄搬家之後，角色貼圖為什麼全白？"><meta property="og:description" content="把玩家看見的名字與資產在程式裡的識別碼分開。"><meta property="og:url" content="https://npcmike.com/series/mod-asset-address/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 03 / 20 · 短讀</span></p><h1>目錄搬家之後，角色貼圖為什麼全白？</h1><p class="summary">把玩家看見的名字與資產在程式裡的識別碼分開。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 03 / 20 · 研究教學</span></p><h1>目錄搬家之後，角色貼圖為什麼全白？</h1><p class="summary">把玩家看見的名字與資產在程式裡的識別碼分開。</p><h2>摘要</h2>
 <p>有一張圖確實躺在硬碟上，也不代表載入器找得到它。本文用自製單機展示程式《北港郵局》的角色小像建立一個最小案例：執行檔所在的專案、使用者目前的工作目錄、模組資產共同出現在同一台機器。用四個測試分開驗證尋址、檔案、格式和呈現，最後整理成一套能留下證據的調查順序。</p>
 <h2>問題：白色方塊是結果，不是原因</h2>
 <p>把角色圖移到 <code>art/portraits</code> 之後，工作站可以跑，打包給同伴就整片白。最早的念頭可能是圖壞了，於是把 PNG 重存三次。重存之前，更省時間的是問：畫面讀到了白圖，還是引擎用了找不到圖時的預設色？這兩件事視覺一樣，下一步完全不同。若讀到檔才發現資料不是預計格式，要看匯入器；若連檔都沒打開，就先處理命名和路徑。第一個驗收畫面也可以先用醒目的洋紅格子作替代資產，好讓「故意畫成白色」和「載入失敗」不再長得一樣。</p>

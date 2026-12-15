@@ -4,7 +4,7 @@
 <meta property="og:title" content="一個 if 在流程圖裡會變成幾塊？"><meta property="og:description" content="計數器為零時顯示「空」，其餘顯示「有」。"><meta property="og:url" content="https://npcmike.com/series/reverse-basic-blocks/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 05 / 20 · 短讀</span></p><h1>一個 if 在流程圖裡會變成幾塊？</h1><p class="summary">計數器為零時顯示「空」，其餘顯示「有」。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 05 / 20 · 研究教學</span></p><h1>一個 if 在流程圖裡會變成幾塊？</h1><p class="summary">計數器為零時顯示「空」，其餘顯示「有」。</p><h2>摘要</h2>
 <p>C 程式裡一個看似單純的 if，在反組譯流程圖可能有四塊，也可能只剩一塊。兩者之間沒有固定公式。流程圖畫的是從哪一條指令可能接到哪一條，不是程式原始碼的括號結構。本文從一個算訂單總額的教學例子出發，先手工切基本區塊、補完整的邊，再用兩個可手算的輸入測試每條路徑。最後比較沒有分支的等價寫法，說明要怎麼判斷圖變短是編譯結果不同，不是原本的功能被拿掉。</p>
 <h2>背景：直線執行才是基本區塊</h2>
 <p>基本區塊可以先理解為一段中間沒有進出岔路的指令序列。只要從開頭進去，就會依序走到末尾；可能的外部跳轉目標會開出新區塊。函式入口通常是一個開頭；條件跳轉的顯式目標與它後面可能直接接著執行的位置，也是開頭；如果無條件跳轉後仍有其他指令，不能單靠位置就說它們是前一塊的後續，應先找有沒有別處會走到那裡。</p>

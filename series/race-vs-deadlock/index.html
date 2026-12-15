@@ -4,7 +4,7 @@
 <meta property="og:title" content="資料競爭跟死結，不是同一種「卡住」"><meta property="og:description" content="一種是有衝突的存取缺乏同步，一種是大家都在等對方。"><meta property="og:url" content="https://npcmike.com/series/race-vs-deadlock/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 11 / 20 · 短讀</span></p><h1>資料競爭跟死結，不是同一種「卡住」</h1><p class="summary">一種是有衝突的存取缺乏同步，一種是大家都在等對方。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 11 / 20 · 研究教學</span></p><h1>資料競爭跟死結，不是同一種「卡住」</h1><p class="summary">一種是有衝突的存取缺乏同步，一種是大家都在等對方。</p><h2>摘要</h2>
 <p>兩個背景工作同時執行，畫面停止更新，團隊很容易把所有現象都叫做競爭條件。這樣分類太寬，調查會找錯證據。有些問題是資料的同時讀寫沒有同步，即使程式還在前進，結果也可以不可靠；另一些問題是執行緒彼此等待導致無法繼續，資料不一定曾同時被改寫。本文用兩個合成紀錄練習區分，再用一個會正常完成的雙執行緒計數器，比對每次更新和鎖具的所有權。目的不是要你重現卡死，而是能拿一條真的觀測到的證據交給後續負責人。</p>
 <h2>研究問題</h2>
 <p>兩個工作同時涉及一份資料，什麼證據足以支持懷疑資料競爭，又需要什麼不同的資訊才支持死結？本篇先把輸入簡化成同一筆計數，分別列出讀、寫、等待、持有資源的事件；接著在正常實作中刻意讓兩個工作控制同一份資料但經過同一個鎖。設計中不保證哪個工作先取得鎖，最後數值卻能穩定核對。這能說明同步約束的必要性：不是所有順序都要固定，只要影響同一個值的動作用同一份規則即可。</p>

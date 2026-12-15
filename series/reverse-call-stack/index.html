@@ -4,7 +4,7 @@
 <meta property="og:title" content="call 前後，堆疊多了什麼？"><meta property="og:description" content="在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。"><meta property="og:url" content="https://npcmike.com/series/reverse-call-stack/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 08 / 20 · 短讀</span></p><h1>call 前後，堆疊多了什麼？</h1><p class="summary">在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 08 / 20 · 研究教學</span></p><h1>call 前後，堆疊多了什麼？</h1><p class="summary">在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。</p><h2>摘要</h2>
 <p>想讀懂函式如何從某行跳走又回得來，可以把堆疊看成幾張有時間標記的快照。同一個地址在呼叫前、剛進函式、建立區域資料後和準備返回時，可能代表不同東西。本文用一段含兩個小函式的 x86-64 教學模型，逐步檢查近距離呼叫與返回造成的變化，再追一段帶有巢狀呼叫的例子。重點是自己能在筆記裡算出回到哪一行，不是只背「call 會壓返回位址」。</p>
 <h2>研究問題：哪個時刻的堆疊？</h2>
 <p>先定義三個容易混在一起的詞。堆疊指標是目前頂端的位置；返回地址是這一層呼叫做完後要繼續執行的下一個地址；堆疊框架通常指某個函式使用的一組位於堆疊上的資源與記錄。你可能在除錯器按下進入下一行，看見這三件事同時變動，但不同指令負責不同工作。呼叫指令本身並不知道區域變數叫什麼，也不會自動製造編譯器高階語言中的框架。額外的儲存位置、保存暫存器，以及是否使用框架指標，都要看進入函式後的指令和介面。</p>

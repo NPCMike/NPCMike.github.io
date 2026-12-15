@@ -4,7 +4,7 @@
 <meta property="og:title" content="匯入器的預覽頁，比再加一個確認框更實用"><meta property="og:description" content="顯示會新增、略過、衝突的筆數，讓人先理解後果。"><meta property="og:url" content="https://npcmike.com/series/import-preview-dry-run/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 18 / 20 · 短讀</span></p><h1>匯入器的預覽頁，比再加一個確認框更實用</h1><p class="summary">顯示會新增、略過、衝突的筆數，讓人先理解後果。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 18 / 20 · 研究教學</span></p><h1>匯入器的預覽頁，比再加一個確認框更實用</h1><p class="summary">顯示會新增、略過、衝突的筆數，讓人先理解後果。</p><h2>摘要</h2>
 <p>有人把二十筆測試聯絡人導入共享名單，發現系統覆蓋了同名資料。他不是按錯確認，而是確認框完全沒寫哪一筆會被改。本篇用三筆現況與四筆待匯資料，做一個不寫入的預覽。讀者會把每列解釋成新增、修改、不變或退回，再判斷只看總數有什麼盲點。最後做第二輪：模擬別人在你檢查預覽之後先完成編輯，從而知道為什麼預覽正確，也不能當作現況永遠不會變的證明。</p>
 <h2>問題：確認的是意願，還是實際改動？</h2>
 <p>一般的確認框只問「確定要繼續嗎」。當讀者沒有證據知道繼續下去會怎樣時，這個動作只是在替意願蓋章，不能替結果背書。比較有用的介面會先說這次預計新增多少、覆蓋哪些、略過哪些、哪幾行沒讀懂，再讓使用者知道下一步是回源檔修正，還是可以提交。這也提供維護者一份可查的清單：哪一列根據什麼規則，影響哪筆原資料。出問題時比較容易找到規則，而不是把責任丟回對方為什麼有點確認。</p>

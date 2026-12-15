@@ -4,7 +4,7 @@
 <meta property="og:title" content="證據交接表，重點是讓後來的人能驗證"><meta property="og:description" content="用四個欄位留下誰在何時取得了哪份資料、做了什麼。"><meta property="og:url" content="https://npcmike.com/series/chain-of-custody/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 14 / 20 · 深讀</span></p><h1>證據交接表，重點是讓後來的人能驗證</h1><p class="summary">用四個欄位留下誰在何時取得了哪份資料、做了什麼。</p><h2>摘要</h2>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 14 / 20 · 研究教學</span></p><h1>證據交接表，重點是讓後來的人能驗證</h1><p class="summary">用四個欄位留下誰在何時取得了哪份資料、做了什麼。</p><h2>摘要</h2>
 <p>一個檔案從使用者交給客服、客服請資安檢查、資安再交給外部顧問，中間會出現多份副本。若紀錄只剩「已交給某同事」，別人很難知道是哪一份、何時取得、是否有加工。本文用一份純文字測試紀錄及三個交接角色設計練習：先讓兩次移交可被追蹤，再故意加入一次截短的分析副本，觀察表格有沒有說清楚誰做的、出於什麼目的、原件是否仍然可檢查。</p>
 <h2>問題與背景</h2>
 <p>所謂證據交接，不只是在檔案上加一個雜湊。雜湊相同能強力支持位元相同，卻無法告知何時有人讀取、經過了誰，以及原本如何取得。合法授權的證據保管紀錄要同時把資料與操作、保管者和工作目的接起來。你可以說「資料員送來一份截圖」，而不要寫「我取得設備原始事件」。對證據的種類描述正確，會讓報告中的結論有合理分寸；就算最後的報告不用於正式程序，別人仍能從保管表確認你檢查到的是哪一層。</p>
