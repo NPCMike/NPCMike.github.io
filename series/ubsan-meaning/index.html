@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>程式跑出結果，仍可能踩到未定義行為 · NPCMike</title><meta name="description" content="UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。"><link rel="canonical" href="https://npcmike.com/series/ubsan-meaning/">
+<meta property="og:title" content="程式跑出結果，仍可能踩到未定義行為"><meta property="og:description" content="UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。"><meta property="og:url" content="https://npcmike.com/series/ubsan-meaning/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 10 / 20 · 短讀</span></p><h1>程式跑出結果，仍可能踩到未定義行為</h1><p class="summary">UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。</p><p>舉例：時間換算的中間值超出有號整數範圍。你在本機可能碰巧得到一個數字，但編譯器允許在許多情況下假設程式不會執行有號溢位。與其依賴某次觀察，應改用能涵蓋規格的表示範圍與明確檢查。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>輸入 → 運算遵守語言規則？ ├─是→ 檢查結果
+                          └─否→ 先修前置條件</code></pre></figure><p>UBSan 的檢查項目不是同一套規則全包；閱讀報告時記錄啟用的檢查和編譯選項。最後把邊界案例加入測試，確保遇到超限會採取明確的錯誤處理。</p><p>延伸閱讀：<a href="https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/addresssanitizer-report/"><small>上一篇</small>ASan 報告先讀哪三段？</a><a href="/series/race-vs-deadlock/"><small>下一篇</small>資料競爭跟死結，不是同一種「卡住」</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

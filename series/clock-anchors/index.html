@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把兩份紀錄排在一起前，先找共同的時間錨點 · NPCMike</title><meta name="description" content="時區一致也不保證兩台機器的時鐘一致。"><link rel="canonical" href="https://npcmike.com/series/clock-anchors/">
+<meta property="og:title" content="把兩份紀錄排在一起前，先找共同的時間錨點"><meta property="og:description" content="時區一致也不保證兩台機器的時鐘一致。"><meta property="og:url" content="https://npcmike.com/series/clock-anchors/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 07 / 20 · 短讀</span></p><h1>把兩份紀錄排在一起前，先找共同的時間錨點</h1><p class="summary">時區一致也不保證兩台機器的時鐘一致。</p><p>客戶端顯示 12:00:00.120 開始匯出，伺服端顯示 12:00:00.010 處理完成。這兩台主機不是共用秒錶，時間差不能直接拿來算順序。</p><p>先記來源時區、轉成 UTC，再用同一個事件 ID 配對。計算程式內耗時，優先使用同一程序的單調時計；跨機器時間只在知道誤差時作近似比較。遇到誤差範圍重疊，就明寫順序未定。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>客戶端 ID=42 ─┐
+             ├→ 配對事件 → 比各自耗時
+伺服端 ID=42 ─┘</code></pre></figure><p>想把資料放進報告時，保留原始時間字串和轉換後時間，方便其他人核對。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/etw-pipeline/"><small>上一篇</small>ETW 的三個角色：誰說話、誰收音、誰看報表</a><a href="/series/csv-text-encoding/"><small>下一篇</small>中文進了 CSV 就變問號，應該先打開哪裡？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

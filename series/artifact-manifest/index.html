@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交接一份檔案時，順手交接它的指紋 · NPCMike</title><meta name="description" content="用 SHA-256 把檔名與實際內容分開。"><link rel="canonical" href="https://npcmike.com/series/artifact-manifest/">
+<meta property="og:title" content="交接一份檔案時，順手交接它的指紋"><meta property="og:description" content="用 SHA-256 把檔名與實際內容分開。"><meta property="og:url" content="https://npcmike.com/series/artifact-manifest/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 04 / 20 · 短讀</span></p><h1>交接一份檔案時，順手交接它的指紋</h1><p class="summary">用 SHA-256 把檔名與實際內容分開。</p><p>同一份 test.bin 改名後還是同一串位元；兩份名字相同的 test.bin 卻可能完全不同。給隊友重跑觀察時，別只說「用上次那個檔案」。</p><p>建立清單：路徑、大小、SHA-256、資料來源與產生方式。複製後重新算一次核對，記錄不要覆寫原檔。SHA-256 相同能用來核對內容一致，但它不能證明發布者身分，也不代表檔案安全。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>來源檔案 → SHA-256 → 清單
+接收副本 → SHA-256 → 對照</code></pre></figure><p>如果來源身分重要，還要另外驗證可信來源或簽章，不要拿雜湊替代這一步。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/diff-endpoints/"><small>上一篇</small>Git diff 的兩點和三點，差一個點差在哪</a><a href="/series/procmon-config-fallback/"><small>下一篇</small>看見 NAME NOT FOUND，先別喊抓到 Bug</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

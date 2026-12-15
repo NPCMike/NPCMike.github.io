@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>遊戲一開就閃退，怎麼知道是不是自己的 Mod？ · NPCMike</title><meta name="description" content="安全模式和逐步驗證可讓玩家不用重裝。"><link rel="canonical" href="https://npcmike.com/series/mod-disabled-default/">
+<meta property="og:title" content="遊戲一開就閃退，怎麼知道是不是自己的 Mod？"><meta property="og:description" content="安全模式和逐步驗證可讓玩家不用重裝。"><meta property="og:url" content="https://npcmike.com/series/mod-disabled-default/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 20 / 20 · 短讀</span></p><h1>遊戲一開就閃退，怎麼知道是不是自己的 Mod？</h1><p class="summary">安全模式和逐步驗證可讓玩家不用重裝。</p><p>對自有 Mod 載入器做一個「本次不載入任何額外包」的啟動選項。原版若能進，問題範圍就縮到 Mod、版本相容性或載入順序；原版也不能進，先查遊戲基礎環境。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>安全模式
+  ↓ 原版本體驗證
+  ↓ 分組啟用
+  ↓ 找衝突組合
+  ↓ 記錄</code></pre></figure><p>把有問題的測試包和另外三包一起放入，分組重新啟用可快速找到關聯。仍要留意跨包依賴：有時 A 單跑正常、B 單跑正常，並用才衝突。最終在錯誤報告列清楚版本、順序和重現條件。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-replay-private/"><small>上一篇</small>分享遊戲重播前，先問它記了什麼</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

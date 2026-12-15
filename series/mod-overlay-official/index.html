@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>做個資源 HUD，不用去碰遊戲記憶體 · NPCMike</title><meta name="description" content="用自己的遊戲狀態 API 做合法的顯示層。"><link rel="canonical" href="https://npcmike.com/series/mod-overlay-official/">
+<meta property="og:title" content="做個資源 HUD，不用去碰遊戲記憶體"><meta property="og:description" content="用自己的遊戲狀態 API 做合法的顯示層。"><meta property="og:url" content="https://npcmike.com/series/mod-overlay-official/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 06 / 20 · 短讀</span></p><h1>做個資源 HUD，不用去碰遊戲記憶體</h1><p class="summary">用自己的遊戲狀態 API 做合法的顯示層。</p><p>對自有遊戲，可以讓遊戲在採礦後傳出 InventoryChanged 事件，HUD 再更新木材數。顯示層不需要掃描記憶體，也沒有理由要求系統管理員權限。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>遊戲庫存
+  ↓ 初始快照＋變更事件
+  ↓ HUD（唯讀）</code></pre></figure><p>首次打開 HUD 要先讀快照，否則事件只告訴你「變更了」，無法得知現有數量。隨後用事件刷新；位置與字體大小則是 HUD 自己的設定，不應寫回遊戲庫存。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-save-migration/"><small>上一篇</small>更新 Mod 後，舊存檔別用刪除解決</a><a href="/series/mod-godot-signals/"><small>下一篇</small>Godot 的按鈕不必認識整個遊戲</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

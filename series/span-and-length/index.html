@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>指標旁邊那個長度，單位到底是什麼？ · NPCMike</title><meta name="description" content="把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。"><link rel="canonical" href="https://npcmike.com/series/span-and-length/">
+<meta property="og:title" content="指標旁邊那個長度，單位到底是什麼？"><meta property="og:description" content="把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。"><meta property="og:url" content="https://npcmike.com/series/span-and-length/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 07 / 20 · 短讀</span></p><h1>指標旁邊那個長度，單位到底是什麼？</h1><p class="summary">把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。</p><p>音訊程式把 3 個 16 位元樣本傳給分析器。若一層傳「3 個樣本」，下一層卻當成「3 bytes」，就會讀錯框。std::span 可以一併傳範圍與型別，但仍要驗證外部要求的偏移量，並留心底層資料生命。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>緩衝區：[樣本][樣本][樣本] → elements: 3
+若每元素 2 bytes → bytes: 6</code></pre></figure><p>在變數名稱寫出單位，例如 byte_count 或 sample_count。送給 I/O API 前在同一層轉換單位；清單中的整體長度、切片長度和實際可讀長度都應能互相對上。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/borrowed-view-lifetime/"><small>上一篇</small>string_view 看得到文字，不代表它保管文字</a><a href="/series/integer-size-guard/"><small>下一篇</small>先檢查能不能乘，再去算要配置多少</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

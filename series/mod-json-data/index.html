@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>換一把劍，為什麼不該重編整個遊戲？ · NPCMike</title><meta name="description" content="用資料表做第一個可調平衡的單機 Mod。"><link rel="canonical" href="https://npcmike.com/series/mod-json-data/">
+<meta property="og:title" content="換一把劍，為什麼不該重編整個遊戲？"><meta property="og:description" content="用資料表做第一個可調平衡的單機 Mod。"><meta property="og:url" content="https://npcmike.com/series/mod-json-data/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 02 / 20 · 深讀</span></p><h1>換一把劍，為什麼不該重編整個遊戲？</h1><p class="summary">用資料表做第一個可調平衡的單機 Mod。</p><p>把裝備的名稱和數值存成資料，攻擊的行為留給遊戲。拿自製 RPG 的 Wooden Sword 當例子：介面和戰鬥從同一筆 sword_wood 讀傷害，才不會發生畫面寫 8，實際只扣 5。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>sword_wood.json
+  ↓ 驗證 ID／型別
+  ↓ 裝備資料庫
+  ↓ UI &amp; 戰鬥</code></pre></figure><p>讓載入器拒絕重複 ID，並對傷害設合理上界。測試可放兩筆同 ID 和一筆字串型傷害；報錯應指出是哪個檔案、哪個欄位。這樣資料出錯時不用在戰鬥邏輯裡找半天。</p><h2>先決定誰可以改哪一欄</h2><p>假設一把木劍的資料有四欄：識別碼、畫面名稱、攻擊值、攻擊間隔。我會讓 Mod 調整後三欄，但不准它改識別碼。為什麼？舊存檔記的是 sword_wood，而不是「木劍」這個字。如果譯成「練習短劍」卻一起改了 ID，存檔裡本來有的裝備就會找不到。名稱可以改，身分要穩定。</p><p>| 測試資料 | 預期結果 | |---|---| | sword_wood 攻擊值為 8 | 角色裝上後，介面與戰鬥都讀到 8 | | 同包兩筆 sword_wood | 拒絕這個包，診斷列出重複 ID | | 攻擊值是字串「很多」 | 告知欄位需要整數，不默默替換為 0 | | 攻擊間隔為 0 | 告知它不能小於設計下界 |</p><h2>用一場可看懂的試打驗證</h2><p>擺一個 20 HP 的木樁，關掉暴擊與防禦，連打兩次。沒有 Mod 時每次扣 5，剩 10；啟用資料包後每次扣 8，剩 4。這個試打能回答「畫面是不是只換了標籤」：介面寫 8、木樁卻剩 10，代表一端還在用舊資料。先修成同一份資料來源，不要為了過測試把介面另一邊也寫死。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-ownership/"><small>上一篇</small>先問一個問題：這個 Mod 是誰能決定的？</a><a href="/series/mod-asset-address/"><small>下一篇</small>目錄搬家之後，角色貼圖為什麼全白？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

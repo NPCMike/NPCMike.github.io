@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git diff 的兩點和三點，差一個點差在哪 · NPCMike</title><meta name="description" content="先確定你比較的是兩個版本，還是分支自己做的事。"><link rel="canonical" href="https://npcmike.com/series/diff-endpoints/">
+<meta property="og:title" content="Git diff 的兩點和三點，差一個點差在哪"><meta property="og:description" content="先確定你比較的是兩個版本，還是分支自己做的事。"><meta property="og:url" content="https://npcmike.com/series/diff-endpoints/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 03 / 20 · 短讀</span></p><h1>Git diff 的兩點和三點，差一個點差在哪</h1><p class="summary">先確定你比較的是兩個版本，還是分支自己做的事。</p><p>主分支和實驗分支從共同祖先分開後各改了檔案。想知道最終快照不同，用 git diff main topic；想審這個實驗分支新增了什麼，通常用 git diff main...topic。</p><p>前者用兩個分支尖端比較。後者以合併基底作左端點，以 topic 作右端點。所以寫研究筆記時，把兩個真正的端點標出來，比貼一整頁 diff 更有用。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>main
+      /
+共同祖先
+      \
+       topic</code></pre></figure><p>方向也重要。main...topic 和 topic...main 回答的是兩個問題。<a href="https://git-scm.com/docs/git-diff">Git diff 文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/one-variable-bench/"><small>上一篇</small>不同機器跑出不同時間，先別怪編譯器</a><a href="/series/artifact-manifest/"><small>下一篇</small>交接一份檔案時，順手交接它的指紋</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

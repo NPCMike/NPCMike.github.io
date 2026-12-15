@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分享遊戲重播前，先問它記了什麼 · NPCMike</title><meta name="description" content="治理自己的重播資料，避免無意中分享本機資訊。"><link rel="canonical" href="https://npcmike.com/series/mod-replay-private/">
+<meta property="og:title" content="分享遊戲重播前，先問它記了什麼"><meta property="og:description" content="治理自己的重播資料，避免無意中分享本機資訊。"><meta property="og:url" content="https://npcmike.com/series/mod-replay-private/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 19 / 20 · 短讀</span></p><h1>分享遊戲重播前，先問它記了什麼</h1><p class="summary">治理自己的重播資料，避免無意中分享本機資訊。</p><p>本機除錯記錄可能有路徑、玩家別名或內部資產 ID，但給朋友看的重播通常只需要關卡、規則版本和操作序列。分開「完整診斷」與「分享用匯出」，就不必每次靠人手刪資料。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>完整本機資料
+  ↓ 白名單欄位
+  ↓ 分享預覽
+  ↓ 最小重播檔</code></pre></figure><p>在樣本放一條假的使用者路徑和一個假名字，測試分享版中都找不到它們。較簡單的設計是以允許清單重新產生匯出物，而不是相信黑名單能猜遍所有敏感欄位。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-package-trust/"><small>上一篇</small>Mod 放上網之前，先說清楚它會做什麼</a><a href="/series/mod-disabled-default/"><small>下一篇</small>遊戲一開就閃退，怎麼知道是不是自己的 Mod？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHA-256 是指紋，不是良民證 · NPCMike</title><meta name="description" content="用檔案雜湊確認同一份位元組，別拿來替行為下判斷。"><link rel="canonical" href="https://npcmike.com/series/sha256-is-identity-not-verdict/">
+<meta property="og:title" content="SHA-256 是指紋，不是良民證"><meta property="og:description" content="用檔案雜湊確認同一份位元組，別拿來替行為下判斷。"><meta property="og:url" content="https://npcmike.com/series/sha256-is-identity-not-verdict/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 04 / 20 · 短讀</span></p><h1>SHA-256 是指紋，不是良民證</h1><p class="summary">用檔案雜湊確認同一份位元組，別拿來替行為下判斷。</p><p>想像宣傳單上的檔名是「校園報到.pdf」。檔名可隨時改，但同一份位元組的 SHA-256 不會因為重新命名就變。反過來，只改一個標點，也是另一份指紋。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>同內容 + 改檔名 → 相同雜湊
+同檔名 + 改內容 → 不同雜湊</code></pre></figure><p>篩選同一個樣本時使用雜湊很有用，核對某個版本是否曾出現在端點也適合。但雜湊沒命中，不等於程式無害。紀錄雜湊時也應寫清楚對象是原始壓縮檔，還是壓縮檔內某一份文件。</p><p>延伸閱讀：<a href="https://csrc.nist.gov/pubs/sp/800/61/r3/final">NIST 事件應變指引</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/quarantine-or-delete/"><small>上一篇</small>隔離、刪除和拔網路，不是三個版本的同一件事</a><a href="/series/signature-three-questions/"><small>下一篇</small>簽章有效，為什麼還不能直接放心？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

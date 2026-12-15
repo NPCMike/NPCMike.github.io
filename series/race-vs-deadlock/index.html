@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>資料競爭跟死結，不是同一種「卡住」 · NPCMike</title><meta name="description" content="一種是有衝突的存取缺乏同步，一種是大家都在等對方。"><link rel="canonical" href="https://npcmike.com/series/race-vs-deadlock/">
+<meta property="og:title" content="資料競爭跟死結，不是同一種「卡住」"><meta property="og:description" content="一種是有衝突的存取缺乏同步，一種是大家都在等對方。"><meta property="og:url" content="https://npcmike.com/series/race-vs-deadlock/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 11 / 20 · 短讀</span></p><h1>資料競爭跟死結，不是同一種「卡住」</h1><p class="summary">一種是有衝突的存取缺乏同步，一種是大家都在等對方。</p><p>下載器有工作執行緒和 UI。若 UI 直接讀工作者正在更新的非原子狀態，就要檢查同步；若兩邊都在等待鎖，先畫鎖的依賴圖。表面都像介面不動，證據卻不同。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>競爭：A 寫狀態 ──與── B 讀狀態（缺少同步）
+死結：A 持有甲等待乙 → B 持有乙等待甲</code></pre></figure><p>ThreadSanitizer 能協助找資料競爭，不要把它無報告當成沒有死結。設計上可以選固定的鎖順序，或讓工作者用單向訊息把狀態交給 UI 渲染。</p><p>延伸閱讀：<a href="https://clang.llvm.org/docs/ThreadSanitizer.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/ubsan-meaning/"><small>上一篇</small>程式跑出結果，仍可能踩到未定義行為</a><a href="/series/safe-watchpoints/"><small>下一篇</small>誰改了這個數值？用監看點，不用到處加 printf</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

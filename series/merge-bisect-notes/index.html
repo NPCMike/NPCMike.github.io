@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>版本很多、回歸在哪一版？先做一個能打勾的測試 · NPCMike</title><meta name="description" content="二分找回歸版之前，要處理不穩定的結果。"><link rel="canonical" href="https://npcmike.com/series/merge-bisect-notes/">
+<meta property="og:title" content="版本很多、回歸在哪一版？先做一個能打勾的測試"><meta property="og:description" content="二分找回歸版之前，要處理不穩定的結果。"><meta property="og:url" content="https://npcmike.com/series/merge-bisect-notes/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 16 / 20 · 短讀</span></p><h1>版本很多、回歸在哪一版？先做一個能打勾的測試</h1><p class="summary">二分找回歸版之前，要處理不穩定的結果。</p><p>舊版純文字匯出器保留換行，新版顯示成一行。找到一個確認正常的提交與一個確認錯誤的提交，先寫下最小輸入和預期結果。然後用 Git bisect 反覆標記中間版本。</p><p>如果某個提交無法建置，就標示略過，不能當成壞版。偶發不一致的驗收也先不要拿來二分：把測試固定到同一輸入和語系，每次多跑幾次確認穩定再開始。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>已知正常 ── 中間版本 ── 已知失敗
+                  └→ 重跑驗收再分類</code></pre></figure><p>最先判成壞版的提交是重要線索，但還要檢查是哪一行改動以及為何造成差異。<a href="https://git-scm.com/docs/git-bisect">Git bisect 文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/ctf-shift-handoff/"><small>上一篇</small>換班前五分鐘，別只在群組丟一句「我卡了」</a><a href="/series/two-windows-architecture/"><small>下一篇</small>決定先讀哪個程序：從畫出你的軟體邊界開始</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把文字換成繁中後，為什麼會出現方框？ · NPCMike</title><meta name="description" content="分辨編碼、字型字形和排版三種問題。"><link rel="canonical" href="https://npcmike.com/series/mod-utf8-localization/">
+<meta property="og:title" content="把文字換成繁中後，為什麼會出現方框？"><meta property="og:description" content="分辨編碼、字型字形和排版三種問題。"><meta property="og:url" content="https://npcmike.com/series/mod-utf8-localization/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 11 / 20 · 短讀</span></p><h1>把文字換成繁中後，為什麼會出現方框？</h1><p class="summary">分辨編碼、字型字形和排版三種問題。</p><p>先分辨是文字壞了，還是字型沒那個字。UI 顯示一排方框時，用已知能顯示繁中的字型做對照；若檔案讀到的是亂碼，先查讀取器是否按 UTF-8 解碼。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>UTF-8 資料
+  ↓ 解碼
+  ↓ 字型回退
+  ↓ 換行／排版</code></pre></figure><p>顯示出來後還得看版面。在測試頁放長句、括號、全形標點和中英混排，再縮到最窄畫面。不要把翻譯字典當作可執行腳本，插值只允許定義過的名字，例如 {count}。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-fixed-timestep/"><small>上一篇</small>幀率不同，為什麼同一段跳躍會走樣？</a><a href="/series/mod-scale-ninepatch/"><small>下一篇</small>按鈕拉長，為什麼圓角也跟著變胖？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

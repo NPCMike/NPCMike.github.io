@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>簽章有效，為什麼還不能直接放心？ · NPCMike</title><meta name="description" content="把簽章的真實性、發布者身分和程式行為分開看。"><link rel="canonical" href="https://npcmike.com/series/signature-three-questions/">
+<meta property="og:title" content="簽章有效，為什麼還不能直接放心？"><meta property="og:description" content="把簽章的真實性、發布者身分和程式行為分開看。"><meta property="og:url" content="https://npcmike.com/series/signature-three-questions/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 05 / 20 · 短讀</span></p><h1>簽章有效，為什麼還不能直接放心？</h1><p class="summary">把簽章的真實性、發布者身分和程式行為分開看。</p><p>收到一個測試安裝程式時，可把「簽章能否驗證」「發布者是誰」「這台機器是否預期安裝」分成三題。簽章可以回答前兩題的一部分，但不會說明眼前操作是否符合組織流程。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>[簽章驗證] → 檔案與憑證
+[部署工單] → 是否預期
+[行為紀錄] → 實際做了什麼</code></pre></figure><p>假想某廠商工具簽章正常，卻突然出現在不該裝它的會計端點。先對照配發清單與版本，不要只因為商標認得就結案，也不要先把簽章有效的檔案一律列入白名單。</p><p>延伸閱讀：<a href="https://csrc.nist.gov/pubs/sp/800/61/r3/final">NIST 事件應變指引</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/sha256-is-identity-not-verdict/"><small>上一篇</small>SHA-256 是指紋，不是良民證</a><a href="/series/event-time-vs-arrival/"><small>下一篇</small>事件排錯順序：先分清發生時間和收到時間</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

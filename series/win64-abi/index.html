@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x64 的前四個參數去哪了？ · NPCMike</title><meta name="description" content="看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。"><link rel="canonical" href="https://npcmike.com/series/win64-abi/">
+<meta property="og:title" content="x64 的前四個參數去哪了？"><meta property="og:description" content="看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。"><meta property="og:url" content="https://npcmike.com/series/win64-abi/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 01 / 20 · 深讀</span></p><h1>x64 的前四個參數去哪了？</h1><p class="summary">看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。</p><p>假設函式把四個整數座標包成一個矩形。若從函式入口只看到幾次暫存器搬運，不代表參數不見了。Windows x64 的前四個整數參數通常按位置放在 RCX、RDX、R8、R9；浮點數依位置對應 XMM0–XMM3。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>呼叫前：RCX=a  RDX=b  R8=c  R9=d → call f
+被呼叫端：從暫存器接收前四個整數參數</code></pre></figure><p>呼叫前標記每個暫存器最後一次賦值，再看函式如何使用它。不必先替每一個堆疊槽猜名字。呼叫者保留的 shadow space 是 ABI 規約，不等於四個參數已經寫進記憶體。</p><h2>拿一個乾淨的函式練習</h2><p>假設你的桌面小工具有一個 DrawRect 函式，四個整數參數是左上角和尺寸。測試值選 x=11、y=22、w=33、h=44，別一口氣都傳 0，否則很難核對順序。在自有的未最佳化版本停在呼叫指令前，先核對 RCX、RDX、R8、R9 的低 32 位元是否依序呈現用來區別的值，再單步進入。參數進函式後可能被複製到其他暫存器或堆疊槽，這只是函式為了接下來的步驟安排位置，並不表示呼叫規約改了。 如果開啟最佳化後看不到這次呼叫，先確認函式有沒有被內聯。也要把「呼叫點」和「暫存器進入下一個函式之後的值」分開：有些暫存器能在新呼叫中被覆寫，等程式停在更深的函式再回頭看，看到的未必是本來那四個值。</p><figure><figcaption>圖 2 · 文中示意</figcaption><pre tabindex="0"><code>DrawRect(11, 22, 33, 44)
+                ↓
+呼叫前    ECX=11 EDX=22 R8D=33 R9D=44
+函式內    可能把 w、h 放在不同的暫存器或堆疊槽</code></pre></figure><p>**練習：**把第三個參數改成固定的浮點型別，再用一般、非可變參數的函式簽名核對。先猜位置，再對照官方表格。答案是第三個位置對應 XMM2，而不是因為它是第一個浮點數就擠進 XMM0。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/sysv-vs-win64/"><small>下一篇</small>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

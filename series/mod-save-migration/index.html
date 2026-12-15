@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更新 Mod 後，舊存檔別用刪除解決 · NPCMike</title><meta name="description" content="在自製遊戲中用版本號和備份做存檔遷移。"><link rel="canonical" href="https://npcmike.com/series/mod-save-migration/">
+<meta property="og:title" content="更新 Mod 後，舊存檔別用刪除解決"><meta property="og:description" content="在自製遊戲中用版本號和備份做存檔遷移。"><meta property="og:url" content="https://npcmike.com/series/mod-save-migration/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 05 / 20 · 深讀</span></p><h1>更新 Mod 後，舊存檔別用刪除解決</h1><p class="summary">在自製遊戲中用版本號和備份做存檔遷移。</p><p>第一版存檔把玩家等級叫 level；第二版改叫 characterLevel。新版不能一讀到沒有新欄位就把玩家當成 1 級，應以讀到的版本選擇遷移函式。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>舊存檔 v1
+  ↓ 備份
+  ↓ level=17
+  ↓ v2 characterLevel=17
+  ↓ 讀回驗證</code></pre></figure><p>先解析並驗證舊檔，備份後再把新版寫到暫存檔。確認新檔可以讀回，才在同檔案系統替換舊檔；任一步失敗就保留舊檔。拿等級 17 的樣本驗收，不要只測一開始就是 1 級的範例。</p><h2>三份檔案，不要只留一份</h2><p>想像正式檔案叫 slot01，讀進記憶體以後，先讓畫面顯示獨立的遷移結果，再碰磁碟。若玩家資料有 level=17、金幣=219、最後一關=forest_03，新版結果只應改欄名，不應改任何值。保留 slot01 的備份，寫 slot01.tmp，完成驗證才替換；若在寫到一半時故意中斷，重新啟動應回到可讀取的舊版存檔，而不是自動建立一個空白存檔。</p><h2>一個常被漏測的情況</h2><p>會讀 v1 不意味著能直接升到每個未來版本。若 v3 又把關卡 ID 移進 progress，可以按 v1→v2→v3 逐步遷移，每一步都有自己的輸入和輸出測試。遇到存檔版本比你的程式新，就告知需要更新，不要猜。讀取新版存檔失敗後還顯示「已修復」、實際上覆蓋玩家進度，是可以避免的。</p><p>第一次開機測「有成功遷移」，第二次再開測「不會再遷移一次」。我會特別檢查這兩次顯示的金幣是不是都為 219；只要它有任何變化，遷移就做了不該做的事。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-load-order/"><small>上一篇</small>兩個 Mod 都改同一件裝備，誰說了算？</a><a href="/series/mod-overlay-official/"><small>下一篇</small>做個資源 HUD，不用去碰遊戲記憶體</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

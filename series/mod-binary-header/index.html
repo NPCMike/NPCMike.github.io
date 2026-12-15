@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自製遊戲的二進位存檔，第一格先放什麼？ · NPCMike</title><meta name="description" content="用可辨識檔頭和長度欄位避免誤讀。"><link rel="canonical" href="https://npcmike.com/series/mod-binary-header/">
+<meta property="og:title" content="自製遊戲的二進位存檔，第一格先放什麼？"><meta property="og:description" content="用可辨識檔頭和長度欄位避免誤讀。"><meta property="og:url" content="https://npcmike.com/series/mod-binary-header/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 14 / 20 · 短讀</span></p><h1>自製遊戲的二進位存檔，第一格先放什麼？</h1><p class="summary">用可辨識檔頭和長度欄位避免誤讀。</p><p>設計小型玩具格式可以從固定識別碼 NPCS 開始，接著寫明版本、負載長度，再放實際資料。讀入時先檢查檔頭長度、上限和版本，再決定如何解釋後面內容。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>[NPCS 4B][version 1B][length 4B][payload N bytes]</code></pre></figure><p>用三個檔案驗收：正常的存檔、少最後一個位元組的副本、版本號比讀取器新的副本。後兩個應該回清楚的錯誤，而不是猜著把剩下的資料補成有效記錄。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-color-theme/"><small>上一篇</small>不靠顏色，也要看得出狀態</a><a href="/series/mod-import-preview/"><small>下一篇</small>匯入素材前先給預覽，比復原還便宜</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

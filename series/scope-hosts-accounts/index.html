@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一台電腦的告警，何時該擴大到帳號與其他主機？ · NPCMike</title><meta name="description" content="先定義相關性，再從端點、身分及時間窗檢查。"><link rel="canonical" href="https://npcmike.com/series/scope-hosts-accounts/">
+<meta property="og:title" content="一台電腦的告警，何時該擴大到帳號與其他主機？"><meta property="og:description" content="先定義相關性，再從端點、身分及時間窗檢查。"><meta property="og:url" content="https://npcmike.com/series/scope-hosts-accounts/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 16 / 20 · 短讀</span></p><h1>一台電腦的告警，何時該擴大到帳號與其他主機？</h1><p class="summary">先定義相關性，再從端點、身分及時間窗檢查。</p><p>假想兩台機器都出現同一工具名稱，可能只是同一批管理軟體。若兩邊也有同一個未排程帳號登入，調查方向才更具體。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>事件 → 帳號 → 登入過哪些主機？
+事件 → 主機 → 同期還有哪些訊號？</code></pre></figure><p>把候選機分為「有證據」「有跡象」「資料不足」。擴大範圍應基於可交代的理由，不是全公司看到同名檔案就重灌。每新增一台，寫一行關聯依據。</p><p>延伸閱讀：<a href="https://csrc.nist.gov/pubs/sp/800/61/r3/final">NIST 事件應變指引</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/log-export-privacy/"><small>上一篇</small>拿日誌去問人之前，先整理能分享的副本</a><a href="/series/ransomware-first-decisions/"><small>下一篇</small>勒索事件不是先找解密器，先讓損害別擴大</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

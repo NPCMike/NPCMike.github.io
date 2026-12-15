@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 個 Mod 都覺得自己只跑一點點 · NPCMike</title><meta name="description" content="先量一幀花在哪，再決定要快取還是改事件。"><link rel="canonical" href="https://npcmike.com/series/mod-performance/">
+<meta property="og:title" content="10 個 Mod 都覺得自己只跑一點點"><meta property="og:description" content="先量一幀花在哪，再決定要快取還是改事件。"><meta property="og:url" content="https://npcmike.com/series/mod-performance/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 17 / 20 · 短讀</span></p><h1>10 個 Mod 都覺得自己只跑一點點</h1><p class="summary">先量一幀花在哪，再決定要快取還是改事件。</p><p>假設 HUD 每幀重排 500 個庫存格，但玩家可能一分鐘才換一次物品。用引擎效能分析器對照關閉和開啟 HUD 的數據，再看看耗時出在腳本、渲染還是分配。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>同場景基準
+  ↓ 開 HUD
+  ↓ 觀察慢幀
+  ↓ 改用變更事件
+  ↓ 重測</code></pre></figure><p>測試應固定同一場景、解析度與時段，再比較慢幀而不是只報最好的一次。若庫存不變時仍大量重排，把工作移到變更事件；先做這種能解釋的優化，再考慮微調。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-manifest-version/"><small>上一篇</small>Mod 的 1.5 不等於遊戲支援 1.5</a><a href="/series/mod-package-trust/"><small>下一篇</small>Mod 放上網之前，先說清楚它會做什麼</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

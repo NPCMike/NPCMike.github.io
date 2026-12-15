@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>兩個 Mod 都改同一件裝備，誰說了算？ · NPCMike</title><meta name="description" content="讓載入順序固定，衝突能查得到原因。"><link rel="canonical" href="https://npcmike.com/series/mod-load-order/">
+<meta property="og:title" content="兩個 Mod 都改同一件裝備，誰說了算？"><meta property="og:description" content="讓載入順序固定，衝突能查得到原因。"><meta property="og:url" content="https://npcmike.com/series/mod-load-order/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 04 / 20 · 短讀</span></p><h1>兩個 Mod 都改同一件裝備，誰說了算？</h1><p class="summary">讓載入順序固定，衝突能查得到原因。</p><p>「最後讀到的檔案贏」看似簡單，其實只要兩台機器的檔案列舉順序不同，同一組 Mod 就能玩出兩套數值。改成根據依賴及明確順序載入，平手再用固定 ID 排序。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>基礎資料
+  ↓ Iron Balance（12）→ Easy Mode（8）→ 最終值 8</code></pre></figure><p>假設 Iron Balance 把鐵劍改成 12 點，Easy Mode 改成 8 點。診斷頁直接印出「12 來自 Iron Balance，8 來自 Easy Mode」，並標記勝出的版本。遇到 A 依賴 B、B 又依賴 A，要拒絕載入而不是猜一個。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-asset-address/"><small>上一篇</small>目錄搬家之後，角色貼圖為什麼全白？</a><a href="/series/mod-save-migration/"><small>下一篇</small>更新 Mod 後，舊存檔別用刪除解決</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

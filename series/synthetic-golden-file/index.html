@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>做一份以後不怕改壞的黃金樣本 · NPCMike</title><meta name="description" content="讓自製解析器的小錯有地方被看見。"><link rel="canonical" href="https://npcmike.com/series/synthetic-golden-file/">
+<meta property="og:title" content="做一份以後不怕改壞的黃金樣本"><meta property="og:description" content="讓自製解析器的小錯有地方被看見。"><meta property="og:url" content="https://npcmike.com/series/synthetic-golden-file/">
+<link rel="stylesheet" href="/series/series.css"></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 09 / 20 · 短讀</span></p><h1>做一份以後不怕改壞的黃金樣本</h1><p class="summary">讓自製解析器的小錯有地方被看見。</p><p>匯入舊版筆記檔時，一筆包含「月台、出口」的描述會拆成兩欄。先用兩筆合成資料做一份小到肉眼可對照的輸入，另外保存預期 JSON。</p><p>測試驗證的是結構與值。對非契約性的空白和鍵順序，可先解析再比較；如果匯出的檔案必須逐位元一致，就另存成一項獨立測試。不要一看到測試失敗就更新黃金檔，先看差異是否真為需求。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>合成輸入 → 解析器 → 實際結果
+                 對照 → 預期結果</code></pre></figure><p>固定時區、排序與語系，讓同一份測試能在不同開發電腦執行。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/csv-text-encoding/"><small>上一篇</small>中文進了 CSV 就變問號，應該先打開哪裡？</a><a href="/series/trace-correlation-id/"><small>下一篇</small>查匯出壞在哪，先替一次操作編號</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
