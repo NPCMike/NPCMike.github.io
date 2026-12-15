@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>把文字換成繁中後，為什麼會出現方框？ · NPCMike</title><meta name="description" content="分辨編碼、字型字形和排版三種問題。"><link rel="canonical" href="https://npcmike.com/series/mod-utf8-localization/">
 <meta property="og:title" content="把文字換成繁中後，為什麼會出現方框？"><meta property="og:description" content="分辨編碼、字型字形和排版三種問題。"><meta property="og:url" content="https://npcmike.com/series/mod-utf8-localization/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 11 / 20 · 研究教學</span></p><h1>把文字換成繁中後，為什麼會出現方框？</h1><p class="summary">分辨編碼、字型字形和排版三種問題。</p><h2>摘要</h2>
 <p>自己做的單機平台遊戲加入中文後，部分文字正常，另外幾個字變成空白方框。要判斷是文字檔編碼、字型缺字、介面截場，或翻譯找錯鍵，不能只靠截圖。本文從一份合成的按鈕翻譯檔出發，檢查實際被讀到的碼位，再在引擎中看字型和實際畫面，最後整理給翻譯與測試兩邊都能使用的回報方法。</p>
 <h2>問題：一個方框能代表幾件事？</h2>

@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>指標旁邊那個長度，單位到底是什麼？ · NPCMike</title><meta name="description" content="把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。"><link rel="canonical" href="https://npcmike.com/series/span-and-length/">
 <meta property="og:title" content="指標旁邊那個長度，單位到底是什麼？"><meta property="og:description" content="把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。"><meta property="og:url" content="https://npcmike.com/series/span-and-length/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 07 / 20 · 研究教學</span></p><h1>指標旁邊那個長度，單位到底是什麼？</h1><p class="summary">把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。</p><h2>摘要</h2>
 <p>把兩個數放到介面簽章裡，不代表它們的意思會自動跟著函式走。一個模組送出某批讀值和一個長度，另一個模組如果把長度當位元組而不是樣本數，結果會靜悄悄地不一樣。本篇用合法的本機氣象讀值做實驗：先以 span 表達一連串有型別的資料，再用 as_bytes 顯式轉成連續位元組，最後檢查切片究竟按哪個單位進行。學會這個區分後，不只更容易讀 C++ 容器接口，也能寫出不讓檢查者猜單位的交接紀錄。</p>
 <h2>研究問題</h2>

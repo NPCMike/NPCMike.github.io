@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>一個 if 在流程圖裡會變成幾塊？ · NPCMike</title><meta name="description" content="計數器為零時顯示「空」，其餘顯示「有」。"><link rel="canonical" href="https://npcmike.com/series/reverse-basic-blocks/">
 <meta property="og:title" content="一個 if 在流程圖裡會變成幾塊？"><meta property="og:description" content="計數器為零時顯示「空」，其餘顯示「有」。"><meta property="og:url" content="https://npcmike.com/series/reverse-basic-blocks/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 05 / 20 · 研究教學</span></p><h1>一個 if 在流程圖裡會變成幾塊？</h1><p class="summary">計數器為零時顯示「空」，其餘顯示「有」。</p><h2>摘要</h2>
 <p>C 程式裡一個看似單純的 if，在反組譯流程圖可能有四塊，也可能只剩一塊。兩者之間沒有固定公式。流程圖畫的是從哪一條指令可能接到哪一條，不是程式原始碼的括號結構。本文從一個算訂單總額的教學例子出發，先手工切基本區塊、補完整的邊，再用兩個可手算的輸入測試每條路徑。最後比較沒有分支的等價寫法，說明要怎麼判斷圖變短是編譯結果不同，不是原本的功能被拿掉。</p>
 <h2>背景：直線執行才是基本區塊</h2>

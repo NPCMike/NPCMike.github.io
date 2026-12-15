@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>string_view 看得到文字，不代表它保管文字 · NPCMike</title><meta name="description" content="借用不能延長原物件的生命；非同步場景尤其容易忘。"><link rel="canonical" href="https://npcmike.com/series/borrowed-view-lifetime/">
 <meta property="og:title" content="string_view 看得到文字，不代表它保管文字"><meta property="og:description" content="借用不能延長原物件的生命；非同步場景尤其容易忘。"><meta property="og:url" content="https://npcmike.com/series/borrowed-view-lifetime/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 06 / 20 · 研究教學</span></p><h1>string_view 看得到文字，不代表它保管文字</h1><p class="summary">借用不能延長原物件的生命；非同步場景尤其容易忘。</p><h2>摘要</h2>
 <p>搜尋介面收到一行文字，從中挑出關鍵字。若這個關鍵字只用於同一次呼叫的比對，可以用 string_view 直接讀原文，省下建立副本。但另一段程式要把關鍵字放進待辦佇列，等到下一次畫面重新整理才用，這時原文是否仍在，就變成介面的一部分。本篇用一個標籤解析器，對比同步預覽與延後保存。兩條路徑都有相同的文字抽取規則，資料的壽命卻不同。最後設計一個不需要故意讀取無效記憶體的測試，檢查判斷式能不能辨認借用與獨立內容。</p>
 <h2>研究問題</h2>

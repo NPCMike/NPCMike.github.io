@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>平均值沒變，為什麼有人覺得更新變慢？ · NPCMike</title><meta name="description" content="把「每次都慢」和「偶爾卡很久」分開檢查。"><link rel="canonical" href="https://npcmike.com/series/measurement-tail/">
 <meta property="og:title" content="平均值沒變，為什麼有人覺得更新變慢？"><meta property="og:description" content="把「每次都慢」和「偶爾卡很久」分開檢查。"><meta property="og:url" content="https://npcmike.com/series/measurement-tail/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 19 / 20 · 研究教學</span></p><h1>平均值沒變，為什麼有人覺得更新變慢？</h1><p class="summary">把「每次都慢」和「偶爾卡很久」分開檢查。</p><h2>摘要</h2>
 <p>假設桌面程式更新後，團隊檢查匯出速度，兩個版本的平均時間都是一百毫秒，卻有人說新版經常卡一下。先別急著把抱怨歸因於心情，也不要用最慢的一筆就宣布新版出了大問題。這篇用兩份刻意設計的紀錄，檢查等候時間如何分配給不同使用者，再練習替新版本訂出可讀的驗收條件。案例只需要 Python，不必真的進行任何下載或耗時操作。觀察重點是把「總體沒變」和「有人等更久」分開測量。</p>
 <h2>問題與假設</h2>

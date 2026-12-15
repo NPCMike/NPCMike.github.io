@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>同一條指令，為什麼有三個位址？ · NPCMike</title><meta name="description" content="假設 .text 的磁碟起點是 0x400、RVA 起點是 0x1000、載入基址是 0x140000000。"><link rel="canonical" href="https://npcmike.com/series/reverse-pe-addresses/">
 <meta property="og:title" content="同一條指令，為什麼有三個位址？"><meta property="og:description" content="假設 .text 的磁碟起點是 0x400、RVA 起點是 0x1000、載入基址是 0x140000000。"><meta property="og:url" content="https://npcmike.com/series/reverse-pe-addresses/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 01 / 20 · 研究教學</span></p><h1>同一條指令，為什麼有三個位址？</h1><p class="summary">假設 .text 的磁碟起點是 0x400、RVA 起點是 0x1000、載入基址是 0x140000000。</p><h2>摘要</h2>
 <p>一份 Windows PE 被十六進位檢視器、反組譯器和除錯器打開，三個視窗顯示不同的座標，卻可能指向同一條指令。這不是其中一個工具算錯，而是三個工具各自在回答不同的問題。本文用一張自製的區段表和一份不執行的測試資料，建立檔案偏移、相對虛擬位址及虛擬位址之間的換算模型。除了正向換算，也檢查記憶體中存在但磁碟沒有對應位元組的情況。最後提供筆記格式，讓讀者換一台機器或重開除錯器後，依然能找回原本要看的位置。</p>
 <h2>研究問題</h2>

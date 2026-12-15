@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>決定先讀哪個程序：從畫出你的軟體邊界開始 · NPCMike</title><meta name="description" content="一次點擊可能會經過不只一個程式。"><link rel="canonical" href="https://npcmike.com/series/two-windows-architecture/">
 <meta property="og:title" content="決定先讀哪個程序：從畫出你的軟體邊界開始"><meta property="og:description" content="一次點擊可能會經過不只一個程式。"><meta property="og:url" content="https://npcmike.com/series/two-windows-architecture/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 17 / 20 · 研究教學</span></p><h1>決定先讀哪個程序：從畫出你的軟體邊界開始</h1><p class="summary">一次點擊可能會經過不只一個程式。</p><h2>摘要</h2>
 <p>你按了桌面軟體的「產生縮圖」，看見兩個名稱類似的程序。畫面與按鈕在第一個程序，讀檔和產生圖片卻可能在另一處。把時間花在跟第一個程序每次開了什麼檔，如果它只負責送出任務，你就永遠看不到答案。本篇寫一個很小的雙程序文字統計工具，以程序識別碼、輸入、輸出和返回狀態追一次工作。目標是用實際證據畫邊界，說明先查哪個程序有道理，而不是把工具清單當作架構圖。</p>
 <h2>問題：畫面相鄰，不代表資料經過同一個程序</h2>

@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>先檢查能不能乘，再去算要配置多少 · NPCMike</title><meta name="description" content="安全檢查不是「乘完再看是否太大」，因為那時數字可能已經不可信。"><link rel="canonical" href="https://npcmike.com/series/integer-size-guard/">
 <meta property="og:title" content="先檢查能不能乘，再去算要配置多少"><meta property="og:description" content="安全檢查不是「乘完再看是否太大」，因為那時數字可能已經不可信。"><meta property="og:url" content="https://npcmike.com/series/integer-size-guard/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 08 / 20 · 研究教學</span></p><h1>先檢查能不能乘，再去算要配置多少</h1><p class="summary">安全檢查不是「乘完再看是否太大」，因為那時數字可能已經不可信。</p><h2>摘要</h2>
 <p>一個資料匯入介面收到列數、欄數和每格大小，要將三個整數乘起來估算總空間。常見的錯法是「乘完之後看看有沒有超過上限」。這個順序隱含假設：乘法的結果一定能在保存它的型別裡表示。若假設不成立，事後比較看見的已經不是原本的數字。本篇用明確的小型資料表預算做例子，分三層檢查：先確認參數能否接受、再確認型別能不能完成計算、最後問政策是否允許這個大小。整個實驗只回報算得出的位元組數，不申請記憶體。</p>
 <h2>研究問題</h2>

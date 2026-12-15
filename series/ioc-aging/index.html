@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>域名、IP、雜湊會老：IOC 不該永遠封鎖 · NPCMike</title><meta name="description" content="以來源、可信度和有效期限管理指標。"><link rel="canonical" href="https://npcmike.com/series/ioc-aging/">
 <meta property="og:title" content="域名、IP、雜湊會老：IOC 不該永遠封鎖"><meta property="og:description" content="以來源、可信度和有效期限管理指標。"><meta property="og:url" content="https://npcmike.com/series/ioc-aging/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 12 / 20 · 研究教學</span></p><h1>域名、IP、雜湊會老：IOC 不該永遠封鎖</h1><p class="summary">以來源、可信度和有效期限管理指標。</p><h2>摘要</h2>
 <p>安全團隊常互相分享域名、位址或檔案雜湊作為調查提示。這些項目對特定時段的案件可能有用，卻不是永久分類。一個共用位址被重新分配後，持續封鎖可能先傷到合法服務；同一個程式重新打包後，過去的雜湊也未必還能找到它。本文做一個低成本的桌上練習，用三筆假造指標和兩段更新日期，比較永久封鎖和經過覆核的處置在行動價值與錯誤警示上有什麼差異。</p>
 <h2>問題：固定值會發生什麼變化？</h2>

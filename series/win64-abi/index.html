@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>x64 的前四個參數去哪了？ · NPCMike</title><meta name="description" content="看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。"><link rel="canonical" href="https://npcmike.com/series/win64-abi/">
 <meta property="og:title" content="x64 的前四個參數去哪了？"><meta property="og:description" content="看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。"><meta property="og:url" content="https://npcmike.com/series/win64-abi/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 01 / 20 · 研究教學</span></p><h1>x64 的前四個參數去哪了？</h1><p class="summary">看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。</p><h2>摘要</h2>
 <p>在 Windows 上讀一段六十四位元程式，最容易白花時間的地方，是從堆疊裡尋找明明還在暫存器裡的資料。反過來，看到呼叫之前有暫存器被寫入，也不代表那個值就是參數。判讀的關鍵在於把兩個問題拆開：呼叫慣例規定值應該交到哪裡，以及這一次呼叫實際交付了什麼值。本篇使用一個計算商品小計的範例，先驗證位置，再加入浮點參數，觀察為什麼「第一個浮點數」不一定走第一個浮點暫存器。</p>
 <h2>研究問題</h2>

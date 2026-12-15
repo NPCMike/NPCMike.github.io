@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SHA-256 是指紋，不是良民證 · NPCMike</title><meta name="description" content="用檔案雜湊確認同一份位元組，別拿來替行為下判斷。"><link rel="canonical" href="https://npcmike.com/series/sha256-is-identity-not-verdict/">
 <meta property="og:title" content="SHA-256 是指紋，不是良民證"><meta property="og:description" content="用檔案雜湊確認同一份位元組，別拿來替行為下判斷。"><meta property="og:url" content="https://npcmike.com/series/sha256-is-identity-not-verdict/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 04 / 20 · 研究教學</span></p><h1>SHA-256 是指紋，不是良民證</h1><p class="summary">用檔案雜湊確認同一份位元組，別拿來替行為下判斷。</p><h2>摘要</h2>
 <p>把一個檔案的 SHA-256 貼到平台，得到「沒看過」這個回覆，不能直接等於「沒有問題」。雜湊處理的是位元內容。它很適合檢查兩份資料在收集和交接時是否一致，但不能回答程式會做什麼，也不能自行辨識檔案發布者。本文用四個短到能手寫的檔案測量雜湊變化，再把結果放回事件應變情境。練習完成後應能分開回答內容身分、證據來源與安全性三種問題。</p>
 <h2>研究問題</h2>

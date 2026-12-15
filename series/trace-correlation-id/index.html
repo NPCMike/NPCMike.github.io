@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>查匯出壞在哪，先替一次操作編號 · NPCMike</title><meta name="description" content="同時有兩次匯入時，時間順序很容易騙過你。"><link rel="canonical" href="https://npcmike.com/series/trace-correlation-id/">
 <meta property="og:title" content="查匯出壞在哪，先替一次操作編號"><meta property="og:description" content="同時有兩次匯入時，時間順序很容易騙過你。"><meta property="og:url" content="https://npcmike.com/series/trace-correlation-id/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 10 / 20 · 研究教學</span></p><h1>查匯出壞在哪，先替一次操作編號</h1><p class="summary">同時有兩次匯入時，時間順序很容易騙過你。</p><h2>摘要</h2>
 <p>兩個人幾乎同時在網站按下「匯出」。畫面先收到受理通知，背景工作再產生檔案。最後其中一人下載成功，另一人一直等不到。管理者打開兩處日誌，只看到三則「開始」、一則「找不到輸入」和幾則「已完成」，不敢說是哪一筆失敗。這篇以兩組人工事件把這種交錯做出來：第一次只拿時間對，第二次替每次操作使用同一個識別碼。最後再把重試也加進來，看一個編號能解決什麼，還有哪些資訊需要另外記。</p>
 <h2>問題：相鄰兩行未必是同一件事</h2>

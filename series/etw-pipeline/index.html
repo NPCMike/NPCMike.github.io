@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ETW 的三個角色：誰說話、誰收音、誰看報表 · NPCMike</title><meta name="description" content="把事件來源、追蹤工作階段和分析工具分開。"><link rel="canonical" href="https://npcmike.com/series/etw-pipeline/">
 <meta property="og:title" content="ETW 的三個角色：誰說話、誰收音、誰看報表"><meta property="og:description" content="把事件來源、追蹤工作階段和分析工具分開。"><meta property="og:url" content="https://npcmike.com/series/etw-pipeline/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 06 / 20 · 研究教學</span></p><h1>ETW 的三個角色：誰說話、誰收音、誰看報表</h1><p class="summary">把事件來源、追蹤工作階段和分析工具分開。</p><h2>摘要</h2>
 <p>在 Windows 跑一個追蹤工具，卻沒看到想查的事件。有人想拿另一個看報表的程式再試，有人則去改目標程式。這兩種修法分別站在不同的一端，本篇要先畫出事件從哪裡送、由誰選擇要收，以及誰將事件讀出來。手上沒有專門的分析工作站也可以做：先拿自己的 .NET 小程式在同一個程序內觀察兩個層級的事件，再以紙上清單把它對應到 Windows 的 ETW 追蹤工作。這樣遇上空報表，就知道要沿哪一段查起，而不是每次把所有工具都換過一遍。</p>
 <h2>問題：事件沒看到，不代表單一一端出錯</h2>

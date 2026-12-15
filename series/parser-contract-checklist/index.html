@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>審查二進位解析器：別只問「有沒有檢查長度」 · NPCMike</title><meta name="description" content="好的長度檢查會說明它對照哪個邊界、在哪裡生效。"><link rel="canonical" href="https://npcmike.com/series/parser-contract-checklist/">
 <meta property="og:title" content="審查二進位解析器：別只問「有沒有檢查長度」"><meta property="og:description" content="好的長度檢查會說明它對照哪個邊界、在哪裡生效。"><meta property="og:url" content="https://npcmike.com/series/parser-contract-checklist/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 20 / 20 · 研究教學</span></p><h1>審查二進位解析器：別只問「有沒有檢查長度」</h1><p class="summary">好的長度檢查會說明它對照哪個邊界、在哪裡生效。</p><h2>摘要</h2>
 <p>看到解析器有 if 檢查剩餘長度，很多審查就會在安全欄打勾。但這個檢查係在哪一層執行？長度算的是哪個範圍？宣告的資料量和真正取得的資料量是不是同一個數？本篇設計一個只有三位元組表頭的小型感測器記錄，從格式文法、外層容量、單欄位判讀到狀態提交一一拆解。使用正常記錄和應被拒絕的短資料當回歸案例，讀者可以跑完就核對每個錯誤是在哪一類責任被擋下，不需要真實的外部檔案。</p>
 <h2>研究問題</h2>

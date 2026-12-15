@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>加一個欄位，為什麼舊程式就讀不懂了 · NPCMike</title><meta name="description" content="資料格式版本和應用程式版本分開管理。"><link rel="canonical" href="https://npcmike.com/series/schema-negotiation/">
 <meta property="og:title" content="加一個欄位，為什麼舊程式就讀不懂了"><meta property="og:description" content="資料格式版本和應用程式版本分開管理。"><meta property="og:url" content="https://npcmike.com/series/schema-negotiation/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 12 / 20 · 研究教學</span></p><h1>加一個欄位，為什麼舊程式就讀不懂了</h1><p class="summary">資料格式版本和應用程式版本分開管理。</p><h2>摘要</h2>
 <p>匯出格式原本只有品名與數量，後來多了一欄付款幣別。工程師本來只想附上有用資訊，卻發現舊的匯入器全部拒收；趕緊把欄位設成可選之後，另一個讀取程式又把沒有幣別的值一律假定為台幣。本篇用兩個極小的 JSON 物件，以及兩種讀取規則，分辨「資料能讀進來」和「資料進來後仍有原來的意思」。最後把增加欄位的決策寫成新舊雙方都能按表驗收的約定。</p>
 <h2>問題：看起來只是補一欄，行為卻變了</h2>

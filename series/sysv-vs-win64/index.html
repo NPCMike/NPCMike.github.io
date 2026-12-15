@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？ · NPCMike</title><meta name="description" content="指令集一樣，不代表作業系統替函式約定了同一套交接方式。"><link rel="canonical" href="https://npcmike.com/series/sysv-vs-win64/">
 <meta property="og:title" content="同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？"><meta property="og:description" content="指令集一樣，不代表作業系統替函式約定了同一套交接方式。"><meta property="og:url" content="https://npcmike.com/series/sysv-vs-win64/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 02 / 20 · 研究教學</span></p><h1>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</h1><p class="summary">指令集一樣，不代表作業系統替函式約定了同一套交接方式。</p><h2>摘要</h2>
 <p>想像兩個人在不同城市把同一批包裹交給物流站。一座車站從一號櫃開始收，另一座先用三號櫃。包裹沒有變，櫃子的交接規則變了。六十四位元 Linux 和 Windows 也可以跑同樣的加法指令，卻對「第一個參數放哪裡」給出不同答案。本篇使用完全相同的六個座標值，用兩份編譯清單驗證這個差異，並建立一張可以帶回日常除錯的對照表。</p>
 <h2>研究問題與觀察設計</h2>

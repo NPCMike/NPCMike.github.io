@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>call 前後，堆疊多了什麼？ · NPCMike</title><meta name="description" content="在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。"><link rel="canonical" href="https://npcmike.com/series/reverse-call-stack/">
 <meta property="og:title" content="call 前後，堆疊多了什麼？"><meta property="og:description" content="在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。"><meta property="og:url" content="https://npcmike.com/series/reverse-call-stack/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 08 / 20 · 研究教學</span></p><h1>call 前後，堆疊多了什麼？</h1><p class="summary">在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。</p><h2>摘要</h2>
 <p>想讀懂函式如何從某行跳走又回得來，可以把堆疊看成幾張有時間標記的快照。同一個地址在呼叫前、剛進函式、建立區域資料後和準備返回時，可能代表不同東西。本文用一段含兩個小函式的 x86-64 教學模型，逐步檢查近距離呼叫與返回造成的變化，再追一段帶有巢狀呼叫的例子。重點是自己能在筆記裡算出回到哪一行，不是只背「call 會壓返回位址」。</p>
 <h2>研究問題：哪個時刻的堆疊？</h2>

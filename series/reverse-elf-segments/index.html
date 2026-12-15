@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ELF 的 Segment 跟 Section 差在哪？ · NPCMike</title><meta name="description" content="自己編一個只有三行輸出的程式。"><link rel="canonical" href="https://npcmike.com/series/reverse-elf-segments/">
 <meta property="og:title" content="ELF 的 Segment 跟 Section 差在哪？"><meta property="og:description" content="自己編一個只有三行輸出的程式。"><meta property="og:url" content="https://npcmike.com/series/reverse-elf-segments/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 02 / 20 · 研究教學</span></p><h1>ELF 的 Segment 跟 Section 差在哪？</h1><p class="summary">自己編一個只有三行輸出的程式。</p><h2>摘要</h2>
 <p>把一個 ELF 檔交給工具列出 Section，會看見程式碼、資料、符號與除錯資訊；改看 Segment，卻只剩少量描述區間的紀錄。兩張表沒有互相矛盾，它們只是為了不同階段而設計。本文編譯一個只回傳小整數的程式，從程式碼區段一路對照到載入區間，再把已初始化資料、零初始化資料及除錯資訊分開。讀完可以自己用工具輸出回答：「這個東西佔的是哪一種空間？我眼前看的數字又是哪張表的座標？」</p>
 <h2>問題設定：先決定要回答哪個階段</h2>

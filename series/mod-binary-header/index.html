@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>自製遊戲的二進位存檔，第一格先放什麼？ · NPCMike</title><meta name="description" content="用可辨識檔頭和長度欄位避免誤讀。"><link rel="canonical" href="https://npcmike.com/series/mod-binary-header/">
 <meta property="og:title" content="自製遊戲的二進位存檔，第一格先放什麼？"><meta property="og:description" content="用可辨識檔頭和長度欄位避免誤讀。"><meta property="og:url" content="https://npcmike.com/series/mod-binary-header/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 14 / 20 · 研究教學</span></p><h1>自製遊戲的二進位存檔，第一格先放什麼？</h1><p class="summary">用可辨識檔頭和長度欄位避免誤讀。</p><h2>摘要</h2>
 <p>一個自製的小遊戲用二進位存檔保存玩家在地圖走了幾步、背包有多少枚金幣。第一版只把兩個數字丟進檔案，另一台電腦讀起來不知道那是幾個位元組、哪個欄位先讀。本文從零定義八個位元組的檔頭與接下來的資料，做一組正常、舊版和截斷案例，檢查錯誤的檔案如何在改寫進度前就被擋下。</p>
 <h2>問題：看見幾個數字，不代表拿到同一份資料</h2>

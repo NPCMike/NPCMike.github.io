@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>同一塊記憶體，誰負責收尾？ · NPCMike</title><meta name="description" content="把擁有權畫成箭頭，常比對著崩潰位址猜半小時有效。"><link rel="canonical" href="https://npcmike.com/series/allocation-ownership/">
 <meta property="og:title" content="同一塊記憶體，誰負責收尾？"><meta property="og:description" content="把擁有權畫成箭頭，常比對著崩潰位址猜半小時有效。"><meta property="og:url" content="https://npcmike.com/series/allocation-ownership/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 05 / 20 · 研究教學</span></p><h1>同一塊記憶體，誰負責收尾？</h1><p class="summary">把擁有權畫成箭頭，常比對著崩潰位址猜半小時有效。</p><h2>摘要</h2>
 <p>資源問題常從一句沒講完的話開始：「我把這個指標交給你。」用來讀取內容，和交給對方負責清理，是兩件事。前者通常只需要一段短暫的借用，後者應該讓函式的型別表達責任轉移。本篇使用 C++ 的小票報告，將只讀格式化和接收報告的工作分開，並以建構、轉交、解構日誌檢查誰負責收尾。目標不是把所有指標換成某種智慧指標，而是能從宣告讀出資源由誰持有、誰能放棄，以及失敗路徑是否仍能正確清理。</p>
 <h2>研究問題</h2>

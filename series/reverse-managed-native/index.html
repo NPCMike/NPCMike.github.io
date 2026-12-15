@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>從 C# 跳去原生 DLL，交界最容易漏掉什麼？ · NPCMike</title><meta name="description" content="用自寫 DLL 回傳固定整數 7。"><link rel="canonical" href="https://npcmike.com/series/reverse-managed-native/">
 <meta property="og:title" content="從 C# 跳去原生 DLL，交界最容易漏掉什麼？"><meta property="og:description" content="用自寫 DLL 回傳固定整數 7。"><meta property="og:url" content="https://npcmike.com/series/reverse-managed-native/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 17 / 20 · 研究教學</span></p><h1>從 C# 跳去原生 DLL，交界最容易漏掉什麼？</h1><p class="summary">用自寫 DLL 回傳固定整數 7。</p><h2>摘要</h2>
 <p>當 C# 宣告和原生函式長得很像，很容易以為兩側已經自動對上。真正的介面契約不只包含函式名字，還包含參數佔多少空間、什麼時候仍然有效、錯誤如何回報，以及誰負責收尾。本文用一個自製函式庫練習讀數值介面，再設計加入指標的版本，把資料交換畫成完整路徑。讀者不需要調查任何現成軟體；只要能手算輸出並清楚列出雙方的約定，就能區分程式的運算有問題，還是你其實沒有把同一種東西交給它。</p>
 <h2>研究問題：名稱對得上，呼叫契約就對了嗎？</h2>

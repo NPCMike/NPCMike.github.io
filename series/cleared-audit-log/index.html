@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>看到 Windows 安全日誌被清，先問三件事 · NPCMike</title><meta name="description" content="事件 1102 是調查起點，不是攻擊定罪書。"><link rel="canonical" href="https://npcmike.com/series/cleared-audit-log/">
 <meta property="og:title" content="看到 Windows 安全日誌被清，先問三件事"><meta property="og:description" content="事件 1102 是調查起點，不是攻擊定罪書。"><meta property="og:url" content="https://npcmike.com/series/cleared-audit-log/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 10 / 20 · 研究教學</span></p><h1>看到 Windows 安全日誌被清，先問三件事</h1><p class="summary">事件 1102 是調查起點，不是攻擊定罪書。</p><h2>摘要</h2>
 <p>追查 Windows 設備時，如果安全事件紀錄出現清除提示，不要急著把它當成某種攻擊的證明，也不要因為執行者是熟悉的身分就略過。比較好的方法是依序核對：是哪一個資料通道被清、有哪些事前副本可能仍在、當時的帳號與工作是否能對上。這篇文章採五筆人造事件做調查演練，說明如何確認判讀的時間邊界，而不做任何會改動原有日誌的操作。</p>
 <h2>背景與研究問題</h2>

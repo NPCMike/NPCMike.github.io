@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>看見 NAME NOT FOUND，先別喊抓到 Bug · NPCMike</title><meta name="description" content="用 Process Monitor 看懂一個正常的設定檔回退。"><link rel="canonical" href="https://npcmike.com/series/procmon-config-fallback/">
 <meta property="og:title" content="看見 NAME NOT FOUND，先別喊抓到 Bug"><meta property="og:description" content="用 Process Monitor 看懂一個正常的設定檔回退。"><meta property="og:url" content="https://npcmike.com/series/procmon-config-fallback/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 05 / 20 · 研究教學</span></p><h1>看見 NAME NOT FOUND，先別喊抓到 Bug</h1><p class="summary">用 Process Monitor 看懂一個正常的設定檔回退。</p><h2>摘要</h2>
 <p>Process Monitor 滿畫面都是檔案與登錄事件。你輸入程式名稱，看見靠近出問題時刻有一條 <code>NAME NOT FOUND</code>；這條紅字是不是罪魁禍首？本篇用一個自己寫的小工具，先讓它嘗試讀取使用者設定，沒有找到再讀預設設定。第一輪故意不放使用者設定，但預設設定讀得出來；第二輪則把兩份都拿掉。這樣你能看到相同事件如何出現在成功與失敗兩條路上，而不必對著真實程式的幾千筆紀錄碰運氣。</p>
 <h2>問題：作業系統只知道這一次查找的結果</h2>

@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>不同機器跑出不同時間，先別怪編譯器 · NPCMike</title><meta name="description" content="用配對測試把版本和環境分開。"><link rel="canonical" href="https://npcmike.com/series/one-variable-bench/">
 <meta property="og:title" content="不同機器跑出不同時間，先別怪編譯器"><meta property="og:description" content="用配對測試把版本和環境分開。"><meta property="og:url" content="https://npcmike.com/series/one-variable-bench/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 02 / 20 · 研究教學</span></p><h1>不同機器跑出不同時間，先別怪編譯器</h1><p class="summary">用配對測試把版本和環境分開。</p><h2>摘要</h2>
 <p>一位同事說新版工具快了一倍，另一位卻說根本沒變。他們都貼了終端機輸出，但各自用了不同機器與不同大小的檔案。本篇把這個爭論縮成一個可以直接量的問題：把相同大小的資料交給同一個 Python 程式處理，只替換其中一段作法，測到的差多少？實驗在同一次執行內輪流測兩個版本，再逐步檢查兩者工作內容與量測區間。最後可以寫出有明確比較對象的結論，而不用報一個看起來漂亮的固定倍率。</p>
 <h2>問題：如果差異不只一個，就不知道該歸到誰頭上</h2>

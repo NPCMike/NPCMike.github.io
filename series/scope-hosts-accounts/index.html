@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>一台電腦的告警，何時該擴大到帳號與其他主機？ · NPCMike</title><meta name="description" content="先定義相關性，再從端點、身分及時間窗檢查。"><link rel="canonical" href="https://npcmike.com/series/scope-hosts-accounts/">
 <meta property="og:title" content="一台電腦的告警，何時該擴大到帳號與其他主機？"><meta property="og:description" content="先定義相關性，再從端點、身分及時間窗檢查。"><meta property="og:url" content="https://npcmike.com/series/scope-hosts-accounts/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 16 / 20 · 研究教學</span></p><h1>一台電腦的告警，何時該擴大到帳號與其他主機？</h1><p class="summary">先定義相關性，再從端點、身分及時間窗檢查。</p><h2>摘要</h2>
 <p>一台電腦有告警，調查半徑要畫多大？查得太窄可能漏掉共同依賴，查得太廣會讓同事追很多不相干的事件，還可能曝露不必要的資料。這篇文章以合成的端點、登入和部署紀錄教讀者用能驗證的關聯擴張範圍。每擴一層，要寫清楚是同一帳號、同一發行作業、同一裝置，還是只有時間接近。這套方法的成果不是一個看起來精確的受害數字，而是一張有證據層級和停下條件的調查清單。</p>
 <h2>研究問題與背景</h2>

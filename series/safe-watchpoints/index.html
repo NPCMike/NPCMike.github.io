@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>誰改了這個數值？用監看點，不用到處加 printf · NPCMike</title><meta name="description" content="對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。"><link rel="canonical" href="https://npcmike.com/series/safe-watchpoints/">
 <meta property="og:title" content="誰改了這個數值？用監看點，不用到處加 printf"><meta property="og:description" content="對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。"><meta property="og:url" content="https://npcmike.com/series/safe-watchpoints/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 12 / 20 · 研究教學</span></p><h1>誰改了這個數值？用監看點，不用到處加 printf</h1><p class="summary">對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。</p><h2>摘要</h2>
 <p>程式最後顯示「佇列剩三筆」，而你記得只載入兩筆，通常會先在每個可能更新佇列的函式加一條日誌。當來源很多，這種作法難以確定有沒有漏掉某條路徑。監看點反過來從資料開始：先認出哪一個變數需要解釋，再請除錯器在它的值改變時停住。本文用一支只有三項正常工作的本機程式，逐次核對新舊值、在哪個呼叫鏈更新、是否符合預期。結果可以變成精確 bug 紀錄，也能讓你知道什麼時候反而該換成日誌或測試。</p>
 <h2>研究問題</h2>

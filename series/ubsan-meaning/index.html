@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>程式跑出結果，仍可能踩到未定義行為 · NPCMike</title><meta name="description" content="UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。"><link rel="canonical" href="https://npcmike.com/series/ubsan-meaning/">
 <meta property="og:title" content="程式跑出結果，仍可能踩到未定義行為"><meta property="og:description" content="UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。"><meta property="og:url" content="https://npcmike.com/series/ubsan-meaning/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 10 / 20 · 研究教學</span></p><h1>程式跑出結果，仍可能踩到未定義行為</h1><p class="summary">UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。</p><h2>摘要</h2>
 <p>「今天跑出來是這個數字」是一條觀察，不是語言給你的保證。C 與 C++ 的某些寫法並未定義發生後應有什麼行為。編譯器按照有效程式必須滿足的條件推論，可能得到跟肉眼代入式子完全不同的結果。本文以小型本機記帳的加總為例，先把安全的算術條件寫成明確介面，再拿 Clang 的 UndefinedBehaviorSanitizer 檢查測試路徑。重點是學會分清楚規格、執行結果和測試覆蓋，不需要故意觸發未定義行為，也不靠一張錯誤截圖教讀者複製問題。</p>
 <h2>研究問題</h2>

@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>反編譯看起來像 C，能直接當成原始碼嗎？ · NPCMike</title><meta name="description" content="假設工具把玩具函式的參數標成 int*。"><link rel="canonical" href="https://npcmike.com/series/reverse-pseudocode-check/">
 <meta property="og:title" content="反編譯看起來像 C，能直接當成原始碼嗎？"><meta property="og:description" content="假設工具把玩具函式的參數標成 int*。"><meta property="og:url" content="https://npcmike.com/series/reverse-pseudocode-check/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 12 / 20 · 研究教學</span></p><h1>反編譯看起來像 C，能直接當成原始碼嗎？</h1><p class="summary">假設工具把玩具函式的參數標成 int*。</p><h2>摘要</h2>
 <p>反編譯工具常把許多指令整理成像 C 的程式，讀起來省時間，也容易讓人忘了畫面是分析產物。本文從一段判斷兩個商品數量差距的小程式出發，比較兩種看來都合理的高階解讀。用明確的位元寬度、算式和四組輸入，檢查哪些說法被指令支持，哪些只是在工具尚無足夠資訊時採用的顯示選擇。練習包括從擬似碼退回反組譯、看呼叫處、處理算式與型別差異，最後把一條目前有證據的結論寫進研究筆記。</p>
 <h2>研究問題：工具輸出保留的究竟是什麼？</h2>

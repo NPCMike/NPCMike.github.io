@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>最佳化後，為什麼函式像是消失了？ · NPCMike</title><meta name="description" content="原始碼行號、機器指令、除錯視窗函式名不一定一對一。"><link rel="canonical" href="https://npcmike.com/series/inline-missing-frames/">
 <meta property="og:title" content="最佳化後，為什麼函式像是消失了？"><meta property="og:description" content="原始碼行號、機器指令、除錯視窗函式名不一定一對一。"><meta property="og:url" content="https://npcmike.com/series/inline-missing-frames/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 04 / 20 · 研究教學</span></p><h1>最佳化後，為什麼函式像是消失了？</h1><p class="summary">原始碼行號、機器指令、除錯視窗函式名不一定一對一。</p><h2>摘要</h2>
 <p>你打開程式在產品環境中的符號紀錄，發現最熟悉的小函式不在名單上。程式卻算出正確結果，也沒有人刪除那段原始碼。哪裡出了差錯？可能哪裡都沒出錯：編譯器可以把函式裡的等價工作移到呼叫者，而不保留那次實體呼叫。本篇用一個把小件商品數量換算成包裝件數的範例，利用兩次編譯找出內嵌前後的證據。也會釐清另外兩種看起來很像的情形：函式從未參與輸出，以及源碼層的呼叫仍可由除錯資料顯示。</p>
 <h2>研究問題</h2>

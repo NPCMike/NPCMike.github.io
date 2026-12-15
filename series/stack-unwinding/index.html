@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Call stack 是怎麼找回上一層的？ · NPCMike</title><meta name="description" content="沒有固定的 frame pointer，除錯器仍可能靠展開資訊找回呼叫鏈。"><link rel="canonical" href="https://npcmike.com/series/stack-unwinding/">
 <meta property="og:title" content="Call stack 是怎麼找回上一層的？"><meta property="og:description" content="沒有固定的 frame pointer，除錯器仍可能靠展開資訊找回呼叫鏈。"><meta property="og:url" content="https://npcmike.com/series/stack-unwinding/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 03 / 20 · 研究教學</span></p><h1>Call stack 是怎麼找回上一層的？</h1><p class="summary">沒有固定的 frame pointer，除錯器仍可能靠展開資訊找回呼叫鏈。</p><h2>摘要</h2>
 <p>堆疊回溯看起來像列印一張早就寫好的呼叫表，其實現場通常沒有那張表。除錯器取得的是「現在」的暫存器、指令位址、可讀記憶體以及模組的附加資料，然後一步一步推回較早的狀態。只要其中一塊缺失，出現問號、斷掉或名字不對都很正常。本篇從一支只做價格加總的小程式出發，停在最內層函式，比對保留框架指標與省略框架指標時的回溯；最後用同一份紀錄區分「找不到上一層」和「找得到位址但找不到名稱」。</p>
 <h2>研究問題</h2>

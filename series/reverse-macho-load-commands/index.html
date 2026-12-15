@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mach-O 的 Load Commands 在說什麼？ · NPCMike</title><meta name="description" content="以自製 macOS 終端小程式為例：header 告訴你 CPU 類型和檔案類型，後面的 Load Commands 則像目錄。"><link rel="canonical" href="https://npcmike.com/series/reverse-macho-load-commands/">
 <meta property="og:title" content="Mach-O 的 Load Commands 在說什麼？"><meta property="og:description" content="以自製 macOS 終端小程式為例：header 告訴你 CPU 類型和檔案類型，後面的 Load Commands 則像目錄。"><meta property="og:url" content="https://npcmike.com/series/reverse-macho-load-commands/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 03 / 20 · 研究教學</span></p><h1>Mach-O 的 Load Commands 在說什麼？</h1><p class="summary">以自製 macOS 終端小程式為例：header 告訴你 CPU 類型和檔案類型，後面的 Load Commands 則像目錄。</p><h2>摘要</h2>
 <p>打開一份 Mach-O 時，工具可能列出動態函式庫、版本資訊、區段與進入點。它們不是一張平坦的欄位表，而是一串接在標頭後面的變長紀錄。本文從一個只回傳零的自製程式開始，讀出標頭告訴你的紀錄總數與長度，再把幾種常見紀錄放到正確的解讀層次。最後用紙上算例確認紀錄如何前進，避免一遇到陌生型別就失去下一條紀錄的位置。目標是看懂工具報表，而不是靠背誦幾個名稱來猜應用程式行為。</p>
 <h2>問題設定</h2>

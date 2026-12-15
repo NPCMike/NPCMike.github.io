@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>資料競爭跟死結，不是同一種「卡住」 · NPCMike</title><meta name="description" content="一種是有衝突的存取缺乏同步，一種是大家都在等對方。"><link rel="canonical" href="https://npcmike.com/series/race-vs-deadlock/">
 <meta property="og:title" content="資料競爭跟死結，不是同一種「卡住」"><meta property="og:description" content="一種是有衝突的存取缺乏同步，一種是大家都在等對方。"><meta property="og:url" content="https://npcmike.com/series/race-vs-deadlock/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 11 / 20 · 研究教學</span></p><h1>資料競爭跟死結，不是同一種「卡住」</h1><p class="summary">一種是有衝突的存取缺乏同步，一種是大家都在等對方。</p><h2>摘要</h2>
 <p>兩個背景工作同時執行，畫面停止更新，團隊很容易把所有現象都叫做競爭條件。這樣分類太寬，調查會找錯證據。有些問題是資料的同時讀寫沒有同步，即使程式還在前進，結果也可以不可靠；另一些問題是執行緒彼此等待導致無法繼續，資料不一定曾同時被改寫。本文用兩個合成紀錄練習區分，再用一個會正常完成的雙執行緒計數器，比對每次更新和鎖具的所有權。目的不是要你重現卡死，而是能拿一條真的觀測到的證據交給後續負責人。</p>
 <h2>研究問題</h2>

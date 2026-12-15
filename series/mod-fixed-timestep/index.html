@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>幀率不同，為什麼同一段跳躍會走樣？ · NPCMike</title><meta name="description" content="對照畫面更新、模擬 tick 與操作取樣。"><link rel="canonical" href="https://npcmike.com/series/mod-fixed-timestep/">
 <meta property="og:title" content="幀率不同，為什麼同一段跳躍會走樣？"><meta property="og:description" content="對照畫面更新、模擬 tick 與操作取樣。"><meta property="og:url" content="https://npcmike.com/series/mod-fixed-timestep/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 10 / 20 · 研究教學</span></p><h1>幀率不同，為什麼同一段跳躍會走樣？</h1><p class="summary">對照畫面更新、模擬 tick 與操作取樣。</p><h2>摘要</h2>
 <p>自製平台遊戲的角色在某台電腦能過第一關，換一台跑得比較慢的就永遠跳不上去。不必先怪鍵盤，先查角色的位置運算是不是每畫一幀就移動一次。本文以整數位置建一段小型跳躍，對照不同的畫面更新序列，並把物理、輸入與呈現三件事分開，方便讀者對自己的專案做同樣的核對。</p>
 <h2>問題：一秒經過幾步？</h2>

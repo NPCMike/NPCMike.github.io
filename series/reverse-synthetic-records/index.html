@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>只有一份二進位資料，怎麼猜欄位又不自欺？ · NPCMike</title><meta name="description" content="這是自己定義的練習格式，開頭 ASCII HP、版本 1、接著一個小端序整數。"><link rel="canonical" href="https://npcmike.com/series/reverse-synthetic-records/">
 <meta property="og:title" content="只有一份二進位資料，怎麼猜欄位又不自欺？"><meta property="og:description" content="這是自己定義的練習格式，開頭 ASCII HP、版本 1、接著一個小端序整數。"><meta property="og:url" content="https://npcmike.com/series/reverse-synthetic-records/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 15 / 20 · 研究教學</span></p><h1>只有一份二進位資料，怎麼猜欄位又不自欺？</h1><p class="summary">這是自己定義的練習格式，開頭 ASCII HP、版本 1、接著一個小端序整數。</p><h2>摘要</h2>
 <p>只看一份二進位紀錄時，分析者很容易覺得某個值「看起來像長度」。如果該值剛好也符合某個識別碼或時間，單一樣本沒有辦法決勝。本文自行設計一個小型燈具採樣格式，用表格記錄每次只改動一項輸入之後，檔案有哪些位置跟著變。接著找一組既能解釋已看過樣本、又能預測下一份樣本的欄位模型，最後用未參與推論的樣本做交叉核對。</p>
 <h2>研究問題：猜出一個欄位後，怎麼檢查它不是巧合？</h2>

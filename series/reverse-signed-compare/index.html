@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FF 跟 01 比，怎麼會有兩個答案？ · NPCMike</title><meta name="description" content="cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。"><link rel="canonical" href="https://npcmike.com/series/reverse-signed-compare/">
 <meta property="og:title" content="FF 跟 01 比，怎麼會有兩個答案？"><meta property="og:description" content="cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。"><meta property="og:url" content="https://npcmike.com/series/reverse-signed-compare/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 11 / 20 · 研究教學</span></p><h1>FF 跟 01 比，怎麼會有兩個答案？</h1><p class="summary">cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。</p><h2>摘要</h2>
 <p>有一張八位元的資料表，左欄記 FF，右欄記 01。左邊到底比右邊大還是小？如果試著把資料先解出一個固定答案，往往會漏掉欄位是有號還是無號。本篇先用兩種規格各自計算，再將這個差異放回一個有門檻的判斷。接著以自製 C 程式比較兩個函式的輸出，說明為什麼不能只看一條比較指令，就替整個欄位定案。讀者做完後，又能知道哪些樣本特別適合挑來驗證手頭的反組譯猜測。</p>
 <h2>研究問題：把欄位寬度也寫下來</h2>

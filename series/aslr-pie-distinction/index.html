@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ASLR 和 PIE 是同一件事嗎？ · NPCMike</title><meta name="description" content="一個是執行環境的位址隨機化作法，一個是可執行檔的建置形式。"><link rel="canonical" href="https://npcmike.com/series/aslr-pie-distinction/">
 <meta property="og:title" content="ASLR 和 PIE 是同一件事嗎？"><meta property="og:description" content="一個是執行環境的位址隨機化作法，一個是可執行檔的建置形式。"><meta property="og:url" content="https://npcmike.com/series/aslr-pie-distinction/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 16 / 20 · 研究教學</span></p><h1>ASLR 和 PIE 是同一件事嗎？</h1><p class="summary">一個是執行環境的位址隨機化作法，一個是可執行檔的建置形式。</p><h2>摘要</h2>
 <p>審查可執行檔時，有人寫「這是 PIE，所以系統已開啟 ASLR」，也有人看到地址換了就推斷「主程式一定用 PIE 建置」。這兩句把成品能力與執行政策連成了不必要的等號。位置無關的主程式讓載入時可以使用不同位置，而地址空間配置隨機化描述作業系統實際安排某些區域的位置。本文只用自己建置的正常程式，整理成品證據和數次本機運行的地址觀察。不更改主機政策，也不以位址資料去處理其他行程的問題。</p>
 <h2>研究問題</h2>

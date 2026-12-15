@@ -2,8 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>把兩份紀錄排在一起前，先找共同的時間錨點 · NPCMike</title><meta name="description" content="時區一致也不保證兩台機器的時鐘一致。"><link rel="canonical" href="https://npcmike.com/series/clock-anchors/">
 <meta property="og:title" content="把兩份紀錄排在一起前，先找共同的時間錨點"><meta property="og:description" content="時區一致也不保證兩台機器的時鐘一致。"><meta property="og:url" content="https://npcmike.com/series/clock-anchors/">
-<link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<link rel="stylesheet" href="/series/charcoal-r4.css"><script defer src="/_next/static/chunks/npcmike-return-r4.js"></script></head>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/"><img src="/logo-head.png" width="43" height="43" alt="">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
 <main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 07 / 20 · 研究教學</span></p><h1>把兩份紀錄排在一起前，先找共同的時間錨點</h1><p class="summary">時區一致也不保證兩台機器的時鐘一致。</p><h2>摘要</h2>
 <p>前端紀錄顯示使用者剛按下按鈕，伺服器的完成訊息卻出現在更早以前。兩邊日誌都沒有說謊；只是原先的時間不一定在同一套刻度上。這篇做兩份帶共同事件編號的人工紀錄，先從已知對應找出固定時間差，再檢查後續一個錨點是否仍和預測相符。最後還要故意加入一筆不合的錨點，體會一個漂亮的排序不見得就是真實的先後順序。讀者只需 Python，也可全程用紙筆核對。</p>
 <h2>問題：同樣寫著十點，不代表是同一個十點</h2>
