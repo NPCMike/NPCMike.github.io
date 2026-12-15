@@ -4,4 +4,45 @@
 <meta property="og:title" content="把日誌變得可以分享，又不把線索抹掉"><meta property="og:description" content="先定義誰看得見，再決定需要保留哪些欄位。"><meta property="og:url" content="https://npcmike.com/series/lossless-log-sharing/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 14 / 20 · 短讀</span></p><h1>把日誌變得可以分享，又不把線索抹掉</h1><p class="summary">先定義誰看得見，再決定需要保留哪些欄位。</p><p>你想證明 A 和 B 都是同一個登入執行個體發出的事件；對方不必知道真實名稱。把相同值一致地改成 USER_A，時間可以平移同一個偏差保留相對間隔。</p><p>先製作副本：去掉憑證、原始請求內容與不必要的主機名；保留事件順序、錯誤碼和跨列一致的代號。原始件和分享件分開保存，並註明哪些欄位做過遮蔽。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>有權保存的原始件 → 遮蔽副本 → 重新檢查 → 分享</code></pre></figure><p>遮蔽後應試著用副本重新回答原來的問題。如果做不到，就保留必要的關聯欄位，而非直接分享原始檔。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/wcag-text-diagrams/"><small>上一篇</small>畫技術圖前先想：用手機的人看得到什麼</a><a href="/series/ctf-shift-handoff/"><small>下一篇</small>換班前五分鐘，別只在群組丟一句「我卡了」</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 14 / 20 · 短讀</span></p><h1>把日誌變得可以分享，又不把線索抹掉</h1><p class="summary">先定義誰看得見，再決定需要保留哪些欄位。</p><h2>摘要</h2>
+<p>同事想請你看一份匯出失敗的日誌。他先把人名和檔案路徑全部改成星號，你收到後只知道某人讀某個檔案失敗了三次，不知道那是同一個人重試、三個人同時碰到問題，還是兩個工作指向同一路徑。這篇用五筆假資料演示另一種交接：去掉不必對外給的原始值，同時保留能串起事件的對應關係。最後用兩個對照檢查交付內容：接收的人可否回答預定的研究問題、是否還能在明文中找到被移除的欄位。</p>
+<h2>問題：移掉身份後，要保留哪種關聯？</h2>
+<p>假設要回答的問題是「甲第一次失敗後，有沒有重試同一個工作？」回答這題不需要知道甲的真名或家目錄，也不需要完整命令參數。可是如果把每一列的名字都換成同一組星號，就會令不同的人變成同一個。反之，如果每一筆都換成不同的任意值，同一個人跨兩次操作的關係也被抹掉。先寫下接收者要分得出哪些事，才知道應該保留一致代號，還是可以直接把整欄去掉。資料共享前的一句「打碼」不夠具體，因為打完連原本想看的線索也可能消失。</p>
+<p>這裡刻意分為兩個命名空間：同一個人維持一個代號，同一個工作維持另一個代號。至於檔案路徑完全不送出，只標記各事件的名稱。若研究問題改成「兩個工作是不是讀了同一份檔案」，那就應再評估是否需要給路徑另一組代號；不用先把可能用到的每個欄位全留下。能少交一種關聯卻照樣回答問題，就少交一種。這讓包裹變小，也讓接收的人更容易知道最重要的是哪幾個欄位。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>本地原始紀錄 → 挑需要的欄位 → 同值換同代號 → 對外事件表
+                 不傳完整路徑    人、工作分開命名
+</code></pre></figure>
+<h2>方法：用合成事件產生一份分享清單</h2>
+<p>在 Python 3 執行下列程式。五列分別寫入人的代號、工作、事件、路徑。來源全是例子；輸出則只組合經過挑選的三個欄位，沒把任何原始資料整列列印出來。兩個人分屬不同工作，第一個人失敗後重試並完成；第二個人只有一次失敗。同一個資料檔恰好被兩個工作使用，分享的目的不需要比對檔案，因此輸出不提供這份檔案關聯。</p>
+<pre tabindex="0"><code>rows = [
+    (&quot;Alice&quot;, &quot;R42&quot;, &quot;failed&quot;, &quot;/toy/reports/demo.csv&quot;),
+    (&quot;Bob&quot;,   &quot;R87&quot;, &quot;failed&quot;, &quot;/toy/reports/demo.csv&quot;),
+    (&quot;Alice&quot;, &quot;R42&quot;, &quot;retry&quot;,  &quot;/toy/reports/demo.csv&quot;),
+    (&quot;Alice&quot;, &quot;R42&quot;, &quot;done&quot;,   &quot;/toy/reports/demo.csv&quot;),
+    (&quot;Bob&quot;,   &quot;R88&quot;, &quot;start&quot;,  &quot;/toy/reports/other.csv&quot;),
+]
+people, jobs = {}, {}
+
+def alias(table, value, prefix):
+    if value not in table:
+        table[value] = f&quot;{prefix}{len(table)+1}&quot;
+    return table[value]
+
+for name, job, event, _path in rows:
+    print(alias(people, name, &quot;P&quot;), alias(jobs, job, &quot;J&quot;), event)
+</code></pre><h2>結果：仍能找到重試與完成的那一條線</h2>
+<p>預期第一個人取得人員一號代號，第一次失敗、重試與完成都落在工作一號。第二個人取得人員二號，後來出現另一個工作，沒有和第一個人的成功配到一起。只用這份表，就能回答原本那句問題：「人員一在工作一上重試，並且有一筆完成紀錄。」第二個人的失敗不能因此說也已解決，因為二號開始的後續事件落在另一個工作。這兩種辨別能力都是看表格即可核對，沒有把真名複製給讀者。</p>
+<p>做成實際交件時，要再問兩次。第一次請對方用輸出回答我們商量好的問題，若需要某欄，請他說那欄會怎麼改變判斷，而不是把所有原始資料回傳一次。第二次由移除資料的人檢視最後輸出，不要只看程式說了「完成」；在文字裡搜尋原始範例值以及意外多出的路徑、提示或堆疊紀錄。更穩當的是從有限欄位重新組資料，而非對很長的自由文字猜要蓋哪幾個字。若某一列附自由文字，可能在名字打碼後仍重複包含相同值，因此程式畫面看起來安全和交件真的沒有多送，是兩個不同檢查。</p>
+<h2>保留一欄時間時該怎麼選</h2>
+<p>本例不需要絕對時刻，只要列的順序。遇上真正的調查，若要知道重試和完成隔多久，可以考慮用相對第一筆事件的秒數，仍把機器或感測來源區分開。若接收者需要和另一份日誌跨系統比對，可能就需要已統一的實際時刻與時區；那便是新增欄位真的有用途的情況。實務上某些罕見時間點或少見事件組合，即使隱藏姓名也能被對回特定人。別把「換成代號」說成保證任何人都認不出來，尤其同一份資料還包含位置或與公開活動對得上的精準時刻。</p>
+<p>在本地保留原件和分享版的差異，能幫你將外部討論帶回來。如果同事回報工作一有一筆異常，負責資料的人在原權限內可查回那個工作。不要把對應表附成同一包，也別讓分享資料永遠沿用同一組長期代號。不同研究專案若不需要互相串起，可以讓每次分享有自身命名。如此一來，維護者可以按當次目的選擇提供哪些欄位，而不是任何拿到過兩張表的人都能把它們跨時間合併。</p>
+<h2>交班檢查</h2>
+<p>最後改一筆範例資料，把重試事件的工作編號換成另一個，再請一個不看原件的人讀分享表。他應指出第一次工作之後沒有同編號的重試，而不是因為同一個人就把它當成同一次。這項練習能確認表裡的聯繫還精細到足以分開人與工作。若你打算附更多欄，不妨先為每一欄定一個類似的問題：拿掉它，哪個待確認的判斷會做不出來？沒有答案的欄位暫時不附。確認讀者能答出原始問題，也沒收到與之無關的檔案細節，才是這份事件表可以交出去的理由。</p>
+<p>另外留一句統計的口徑：這份表是完整的一批事件，還是挑出來的重點？若只抽出錯誤前後幾列，接收的人不能拿它估所有工作成功率，即使表裡每筆都正確。交接時將抽取條件、時間段與缺少的來源寫在清單最前面，讓看到表格的人知道哪一部分是有觀測到的。這比列出漂亮的百分比又不交代資料分母，更能讓下一個人負責地引用這份材料。</p>
+<p>如果共享版後續也會加工，不要反覆在聊天訊息上手改同一張表。保留每一版的交件目的與建立時間，讓讀者引用的是相同版本。有人發現第二列不該公開時，可以撤回那一版並提供修正，正確指出影響範圍，不必說所有線索都重新開始。若你預先寫了這個流程，收到回報時只要回答「哪一版、哪一欄、誰看過」，就可以較快選出下一步。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://csrc.nist.gov/pubs/ir/8053/final">NIST IR 8053：De-Identification of Personal Information</a></li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/logs/data-model/">OpenTelemetry：Log Data Model</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/wcag-text-diagrams/"><small>上一篇</small>畫技術圖前先想：用手機的人看得到什麼</a><a href="/series/ctf-shift-handoff/"><small>下一篇</small>換班前五分鐘，別只在群組丟一句「我卡了」</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

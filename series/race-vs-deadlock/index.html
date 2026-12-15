@@ -4,5 +4,59 @@
 <meta property="og:title" content="資料競爭跟死結，不是同一種「卡住」"><meta property="og:description" content="一種是有衝突的存取缺乏同步，一種是大家都在等對方。"><meta property="og:url" content="https://npcmike.com/series/race-vs-deadlock/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 11 / 20 · 短讀</span></p><h1>資料競爭跟死結，不是同一種「卡住」</h1><p class="summary">一種是有衝突的存取缺乏同步，一種是大家都在等對方。</p><p>下載器有工作執行緒和 UI。若 UI 直接讀工作者正在更新的非原子狀態，就要檢查同步；若兩邊都在等待鎖，先畫鎖的依賴圖。表面都像介面不動，證據卻不同。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>競爭：A 寫狀態 ──與── B 讀狀態（缺少同步）
-死結：A 持有甲等待乙 → B 持有乙等待甲</code></pre></figure><p>ThreadSanitizer 能協助找資料競爭，不要把它無報告當成沒有死結。設計上可以選固定的鎖順序，或讓工作者用單向訊息把狀態交給 UI 渲染。</p><p>延伸閱讀：<a href="https://clang.llvm.org/docs/ThreadSanitizer.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/ubsan-meaning/"><small>上一篇</small>程式跑出結果，仍可能踩到未定義行為</a><a href="/series/safe-watchpoints/"><small>下一篇</small>誰改了這個數值？用監看點，不用到處加 printf</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 11 / 20 · 短讀</span></p><h1>資料競爭跟死結，不是同一種「卡住」</h1><p class="summary">一種是有衝突的存取缺乏同步，一種是大家都在等對方。</p><h2>摘要</h2>
+<p>兩個背景工作同時執行，畫面停止更新，團隊很容易把所有現象都叫做競爭條件。這樣分類太寬，調查會找錯證據。有些問題是資料的同時讀寫沒有同步，即使程式還在前進，結果也可以不可靠；另一些問題是執行緒彼此等待導致無法繼續，資料不一定曾同時被改寫。本文用兩個合成紀錄練習區分，再用一個會正常完成的雙執行緒計數器，比對每次更新和鎖具的所有權。目的不是要你重現卡死，而是能拿一條真的觀測到的證據交給後續負責人。</p>
+<h2>研究問題</h2>
+<p>兩個工作同時涉及一份資料，什麼證據足以支持懷疑資料競爭，又需要什麼不同的資訊才支持死結？本篇先把輸入簡化成同一筆計數，分別列出讀、寫、等待、持有資源的事件；接著在正常實作中刻意讓兩個工作控制同一份資料但經過同一個鎖。設計中不保證哪個工作先取得鎖，最後數值卻能穩定核對。這能說明同步約束的必要性：不是所有順序都要固定，只要影響同一個值的動作用同一份規則即可。</p>
+<h2>原理：以資料為中心，或以等待為中心</h2>
+<p>資料競爭是語言層可辨識的概念。對同一塊一般記憶體，兩條執行緒至少有一方修改，而且這些動作之間沒有以適當的同步建立先後關係，便可能構成資料競爭。用詞要精確：「一個工人在前一秒完成更新」並不等同於語言層面已保證另一個工人觀察到它。判定需要知道兩側的操作、它們的同步來源和實際使用的資料；不能只用兩個時間戳靠得多近決定。如果兩條執行緒用互不相同的鎖來保護同一欄位，各自的動作都寫了「已上鎖」日誌，仍然沒有共同規則。</p>
+<p>死結看的是「需要誰先放手」。兩條執行緒各持有一把資源，又都在等另一把時，可畫出循環等待。沒有證據顯示其中一方會退出或放手，就有理由懷疑這次執行不能前進。相較之下，單次看到執行緒處於等待不代表死結：它也可能正常等待正在讀取檔案的另一個工作，或比平常花更長的時間。需要核對持有者與等待對象，多次觀察，並將資料不足與已確認分開。效能問題、忙等、優先順序造成的長時間延誤都可以看起來像卡死，但圖沒有形成互相等對方的循環，就先不要下那個結論。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>資料中心：工作 A 寫總數 ─┐
+                         ├→ 同一記憶體位置，查同步
+          工作 B 讀總數 ─┘
+等待中心：A 持有甲、等乙 → B 持有乙、等甲 → 回到 A
+</code></pre></figure>
+<h2>操作步驟：用合成紀錄練習分類</h2>
+<p>下面兩列是分析紙上的例子，不是正在執行的故障程式。第一列只讓你看到兩項動作的模組名字，並未證明沒有同步。先查兩筆是否對應相同實例與相同欄位，接著往前找鎖的身分、原子操作或訊息傳遞的交接。第二列先把甲乙資源分辨開，特別核對持有人要等的位置是否真的是另一個持有者才能解除，再補一份稍晚的樣本。將這兩個步驟寫清楚很重要，不然同一張截圖可能被解讀成「請修記憶體」或「請改加鎖順序」，最後沒有一個人知道怎麼驗收。</p>
+<figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>紀錄甲：背景組件更新總數；畫面組件在同一批資料上讀取
+紀錄乙：A 持有 cache 鎖、等待 index 鎖；
+        B 持有 index 鎖、等待 cache 鎖
+</code></pre></figure>
+<h2>操作步驟：建立會完成的計數基準</h2>
+<p>以 C++17 編譯這個最小計數器。兩條執行緒的更新都有相同的 mutex，使用 RAII 鎖物件讓每次臨界區都隨範圍正常收尾。主執行緒先等待兩個工作完成，才讀取總數。整個程式不會建立互相等待的兩把鎖，也不透過不安全的並行存取來製造結果。測試值很小，驗算不需要專門工具。</p>
+<pre tabindex="0"><code>#include &lt;iostream&gt;
+#include &lt;mutex&gt;
+#include &lt;thread&gt;
+
+int main() {
+    std::mutex guard;
+    int total = 0;
+    auto worker = [&amp;] {
+        for (int i = 0; i &lt; 5; ++i) {
+            std::lock_guard&lt;std::mutex&gt; hold(guard);
+            ++total;
+        }
+    };
+    std::thread a(worker);
+    std::thread b(worker);
+    a.join();
+    b.join();
+    std::cout &lt;&lt; total &lt;&lt; &#x27;\n&#x27;;
+    return total == 10 ? 0 : 1;
+}
+</code></pre><pre tabindex="0"><code>c++ -std=c++17 -pthread counter.cpp -o counter
+./counter
+</code></pre><p>預期每次都印十。若想觀察執行緒先後，把一次被保護的更新記成兩個欄位「工作身分、更新後數值」，存在同一臨界區保護的本地陣列，同樣等兩條執行緒結束再印。不必使用強制睡眠固定交替順序；只要工作身分可能不同，而連續計數只遞增一次，就支持「不需要硬排所有工作順序」的模型。讀者仍應保留自己在本機看到的輸出，不能和上面的合成異常紀錄混在一起當成同一次測試。</p>
+<h2>結果怎麼判讀</h2>
+<p>本機 GCC 的執行輸出為十，程序以零結束；並未在本地真實重現合成紀錄中的問題。</p>
+<p>對第一組合成紀錄，若後續發現兩條工作使用的是同一個鎖，且欄位的所有讀寫確實都在覆蓋範圍中，原先懷疑應該弱化；問題可能改成讀取邏輯挑錯批次，例如刷新顯示比較舊的結果。這是業務順序問題，不需要先當作語言層資料競爭。若只確認寫入有共同鎖，但讀取沒有，則應要求兩邊統一走這個介面。只在目前看到的單一寫入處補鎖，不足以證明所有其他讀者都遵守同一契約。</p>
+<p>對第二組合成紀錄，將跨功能的鎖取得順序建立為共用規則，可以降低循環等待出現的機會。更好是先問某段工作是否真的需要同時持有兩個資源，能不能在一段鎖保護下取得必要快照，再釋放後進入另一段。這會改變資料在兩步之間是否允許更新，因此要與業務要求一起檢查，不能拿通用的效能建議就直接改程式。若有多個資源必須共同修改，將資源關係放進單一模組管理，比在每個呼叫者之間靠口頭報告順序更容易維護。</p>
+<h2>交班需要留下什麼？</h2>
+<p>先告訴同事你已確認的類型是哪個：相同資料沒有明確先後，或工作互相等待。如果目前兩種證據都不充分，就提交兩張圖和最少的缺項，例如「缺讀取端使用的鎖身分」或「第二份堆疊樣本尚未取得」。最後附上行為驗收：兩次正常更新之後值應正確、取消應讓等待工作的資源釋放、正常完整的結果不應因為診斷而改變。這樣即使排程每次都不同，接手者仍能驗證改動是不是修了真正的問題，而不是恰好換了一次執行順序。</p>
+<p>若要保留螢幕截圖，清楚圈出等待對象和資源持有人，不只標記紅色警示圖示。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://eel.is/c++draft/intro.races">C++ 標準草案：Data races</a></li>
+<li><a href="https://clang.llvm.org/docs/ThreadSanitizer.html">Clang：ThreadSanitizer</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/ubsan-meaning/"><small>上一篇</small>程式跑出結果，仍可能踩到未定義行為</a><a href="/series/safe-watchpoints/"><small>下一篇</small>誰改了這個數值？用監看點，不用到處加 printf</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

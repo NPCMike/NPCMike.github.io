@@ -4,5 +4,66 @@
 <meta property="og:title" content="決定先讀哪個程序：從畫出你的軟體邊界開始"><meta property="og:description" content="一次點擊可能會經過不只一個程式。"><meta property="og:url" content="https://npcmike.com/series/two-windows-architecture/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 17 / 20 · 短讀</span></p><h1>決定先讀哪個程序：從畫出你的軟體邊界開始</h1><p class="summary">一次點擊可能會經過不只一個程式。</p><p>自製桌面應用有 UI、匯入工作者和寫檔服務。任務「匯入變慢」如果只盯 UI CPU，可能找不到工作者在等下一段資料的原因。</p><p>畫出誰負責開檔、誰處理資料、誰告訴 UI 完成。每條箭頭都補上是呼叫、程序間傳遞還是寫檔。以這張圖選擇紀錄來源，而不是把整台機器的資料都抓下來。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>按鈕 → UI → 工作者 → 寫檔
-       ↑────── 完成通知</code></pre></figure><p>想確認關係，先用無私密資料的小檔案跑一次，逐個核對紀錄是否覆蓋預期邊界。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/merge-bisect-notes/"><small>上一篇</small>版本很多、回歸在哪一版？先做一個能打勾的測試</a><a href="/series/import-preview-dry-run/"><small>下一篇</small>匯入器的預覽頁，比再加一個確認框更實用</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 17 / 20 · 短讀</span></p><h1>決定先讀哪個程序：從畫出你的軟體邊界開始</h1><p class="summary">一次點擊可能會經過不只一個程式。</p><h2>摘要</h2>
+<p>你按了桌面軟體的「產生縮圖」，看見兩個名稱類似的程序。畫面與按鈕在第一個程序，讀檔和產生圖片卻可能在另一處。把時間花在跟第一個程序每次開了什麼檔，如果它只負責送出任務，你就永遠看不到答案。本篇寫一個很小的雙程序文字統計工具，以程序識別碼、輸入、輸出和返回狀態追一次工作。目標是用實際證據畫邊界，說明先查哪個程序有道理，而不是把工具清單當作架構圖。</p>
+<h2>問題：畫面相鄰，不代表資料經過同一個程序</h2>
+<p>一個軟體可以自己做完所有工作，也可以將比較慢的部分交給另一個程序。這個安排對看畫面的人可以完全透明，因為仍是同一個按鈕、同一個進度圈。要研究是哪個程序讀資料，光看程序名稱很不夠：名字裡有 Worker 也不能保證它就是這次任務的那位。可以先問三件事：誰接到使用者的操作、誰真的讀了輸入、誰將結果轉成畫面。把三件事拆開，即使後來發現全在同一個程序，圖也不會說錯。</p>
+<p>本例拿字數統計取代圖片處理。前台在終端接受一個檔名後建立另一個 Python 程序，後台實際打開檔案、點算三個以空白分隔的文字。為了分清楚資料流，雙方都輸出自己的程序識別碼，後台再印它認為開到的檔名與結果。這個縮小的例子不模擬真正軟體的圖形介面；它要提供的是一條足夠短的程序分工，讓下一步知道是讀檔失敗，還是前台顯示邏輯不對。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>使用者 ─檔名→ 前台程式
+               │ 啟動工作程序，傳入檔名
+               ↓
+           後台讀取文字 → 點算 → 回傳結果或錯誤
+                                            ↓
+                                    前台決定顯示什麼
+</code></pre></figure>
+<h2>方法：分別記下呼叫前後</h2>
+<p>在空資料夾建立三個檔案。先將內容 <code>apple tea rice</code> 存成 <code>notes.txt</code>；再把第一段程式寫入 <code>worker.py</code>，第二段寫入 <code>front.py</code>。用 Python 3 執行 <code>python front.py notes.txt</code>。下面的前台等子程序結束再讀結果，因此結果的因果先後容易辨認。這不是推薦所有圖形介面都同步等待，而是為了讓讀者先看一條簡單的呼叫邊界，之後才有基本概念可拿去加非同步工作。</p>
+<pre tabindex="0"><code># worker.py
+import os
+from pathlib import Path
+import sys
+
+name = sys.argv[1]
+print(f&quot;worker pid={os.getpid()} input={name}&quot;, flush=True)
+try:
+    words = Path(name).read_text(encoding=&quot;utf-8&quot;).split()
+except FileNotFoundError:
+    print(&quot;worker: missing input&quot;, file=sys.stderr)
+    raise SystemExit(2)
+print(&quot;count:&quot;, len(words))
+</code></pre><pre tabindex="0"><code># front.py
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+worker = Path(__file__).with_name(&quot;worker.py&quot;)
+print(f&quot;front pid={os.getpid()}&quot;)
+answer = subprocess.run(
+    [sys.executable, str(worker), sys.argv[1]],
+    capture_output=True, text=True, check=False,
+)
+print(answer.stdout.strip())
+if answer.returncode:
+    print(&quot;display: no result&quot;)
+    print(answer.stderr.strip())
+else:
+    print(&quot;display: result available&quot;)
+</code></pre><h2>結果與判讀</h2>
+<p>預期有兩個不同的程序識別碼，後台印出點算結果三，前台最後說有結果。程序每次啟動取得的識別碼可能不一樣，所以報告要記當輪的值和對應名稱，不宜把範例輸出的一串數字背成固定參數。再跑一次不存在的檔名：前台仍能啟動工作程序，後台則印出缺資料並回傳非零，前台明確說沒有結果。你現在能在圖上指向「傳了名稱，後台也開始，但它找不到檔」這一段，而不是籠統地寫「前台壞了，按鈕無法用」。</p>
+<p>再做一個人為對照。把前台顯示有結果的那一行改成顯示沒有結果，保持後台不動。這時後台仍會印出那個三；如果你從使用者畫面開始看，症狀看起來像匯出失敗，但真正要檢查的是前台收到什麼後做了什麼。兩個對照的價值在於現象很像、故障處卻不同。問同事「你會先讀誰的紀錄，讀到哪一列之後改變判斷」，比只給他一張程序列表讓他看習慣判案更有用。</p>
+<h2>在 Windows 工作時怎麼找交叉證據</h2>
+<p>實務可先從工作管理員或 Process Explorer 看是否有父子程序關係，再用工具或程式自己的紀錄核對哪個程序有檔案讀取、哪個程序持有畫面。父子關係只能說某個程序由誰啟動，不能替代實際資料去哪裡的觀察。另有一種軟體架構會與早已存在的服務通訊，而不在每次操作後新增子程序；若你只盯著程序是否增加，就會錯過這類型態。此時把使用者操作和後端紀錄用任務編號對齊，比猜程序誰資歷較老更可靠。</p>
+<p>報告畫圖時不要把未知的線畫實。可先留一條從前台到後台的虛線，旁邊說「目前只觀察到程序啟動」，下一次若實際看到後台拿到當輪的檔名，再把那段連成確認的資料路徑。如果看到程序仍在，但背景工作沒有開始，就另問前台是否已送出命令與參數。這種分段寫法讓研究者知道每一條線是持有哪份證據才敢畫，而不是被圖的外觀說服。</p>
+<h2>收尾練習</h2>
+<p>把文字檔換成只有兩個詞，再讓同事從任務開始走一次。他應該能指出後台結果變了，前台仍由返回狀態決定是否顯示有結果。若兩個程序識別碼不方便並排，額外加一個任務名稱登記到兩邊。這對有多個工作並行的版本尤其有用：同一後台程序可能連跑多件事，僅靠程序識別碼難以辨認某條紀錄屬於哪一次按鈕。把程序識別和工作識別分開寫，才能防止「那是同一個程序，所以一定是同一個工作」的錯誤結論。</p>
+<p>回到一開始的縮圖案例，我會先拿一個尺寸已知的樣本檔，記下按鈕動作、後台處理與最後畫面三組證據。三組各確定一件事，既不必接觸所有檔案，也不必列出所有存在的程序。一旦發現後台能讀到樣本且給了結果，就沿輸出返回的方向追；若後台連檔名都沒有，則先回前台查它組參數的那一段。把這個選擇寫進交接筆記，能讓下一位知道你為何先查那邊，而不必把所有程序的日誌逐份讀完。</p>
+<h2>加一條看似不重要的邊界</h2>
+<p>這個練習把檔案的路徑交給後台，沒有把檔案的內容經由前台傳下去。若真實專案採用另一種作法，例如前台先解析或先存到暫存目錄再提交，後台看到的輸入可能和使用者原來選的不一樣。這時把兩個「輸入」分開畫：一份是畫面收到的來源，另一份是後台拿到的參數或檔案。你可以另外核對檔案內容指紋或測試資料標籤，確認兩邊真的是同一份資料。若前台曾合法轉換內容，也應留一個對照樣本說明轉換留下了什麼。這類證據往往比截圖對比兩邊看似相同的檔名更有用。</p>
+<p>另一個值得記的地方是結果的表示方式。本例帶著返回碼和兩個輸出通道；實務上也可能是訊息佇列的回覆、完成事件或本機檔案。等到使用者回報「一直沒有看到」，先確認完成是誰發出的、前台如何辨認那個結果。若背景記錄確實完成、前台卻把結果對到另一個工作，下一步不是重跑整批工作。多畫一條正確的返回箭頭，再決定在哪個位置附上工作識別，能把問題縮到比整個程序更小的一段。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/subprocess.html">Python：subprocess 的返回狀態與輸出</a></li>
+<li><a href="https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer">Microsoft Sysinternals：Process Explorer</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/merge-bisect-notes/"><small>上一篇</small>版本很多、回歸在哪一版？先做一個能打勾的測試</a><a href="/series/import-preview-dry-run/"><small>下一篇</small>匯入器的預覽頁，比再加一個確認框更實用</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

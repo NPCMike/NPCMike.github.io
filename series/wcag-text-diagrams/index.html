@@ -4,5 +4,60 @@
 <meta property="og:title" content="畫技術圖前先想：用手機的人看得到什麼"><meta property="og:description" content="圖解旁邊放一句話說清楚方向與結論。"><meta property="og:url" content="https://npcmike.com/series/wcag-text-diagrams/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 13 / 20 · 短讀</span></p><h1>畫技術圖前先想：用手機的人看得到什麼</h1><p class="summary">圖解旁邊放一句話說清楚方向與結論。</p><p>四欄時序圖在桌面很清楚，縮到手機後卻得一直左右滑。技術圖存在的目的，是讓人找到事件從哪裡流到哪裡。</p><p>先寫一行文字：「程式寫資料→佇列緩衝→檔案慢慢落盤」。再畫圖，標出主動方、等待點和失敗分支。圖用紅綠區分時補上『成功／失敗』文字。讀者即使略過圖，也能抓到關鍵結論。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>應用程式 → 佇列 → 檔案
-                       └→ 寫入失敗</code></pre></figure><p>圖上的字最好能被複製或放大。貼圖時，替代文字寫資訊，不只寫「流程圖」。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/schema-negotiation/"><small>上一篇</small>加一個欄位，為什麼舊程式就讀不懂了</a><a href="/series/lossless-log-sharing/"><small>下一篇</small>把日誌變得可以分享，又不把線索抹掉</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 13 / 20 · 短讀</span></p><h1>畫技術圖前先想：用手機的人看得到什麼</h1><p class="summary">圖解旁邊放一句話說清楚方向與結論。</p><h2>摘要</h2>
+<p>一張流程圖在桌面上看起來清清楚楚，放進文章後，用手機看的人卻得反覆放大，左右拖動才知道箭頭指去哪裡。用螢幕閱讀器的人更可能只聽到「圖片」或檔名。本篇拿一張便條匯入流程做兩種呈現：一種把答案全部放在固定寬度的圖裡，另一種讓圖和文字分工。最後用窄視窗和鍵盤各檢查一次。要驗收的是圖的意思能否被完整讀到，不是能不能勉強把整張圖塞進螢幕。</p>
+<h2>問題：圖上有哪些訊息沒有留在別處？</h2>
+<p>先不要急著挑工具，試著把圖上資訊念給沒有圖的人聽。匯入流程真正必須知道的是：先檢查欄位，沒有通過便回檔案修改，通過才可以看預覽；預覽確認之前不寫入名單。箭頭顏色、圓角、陰影和格子的尺寸能改善辨識，卻不能替你講清楚流程。如果分支只用紅綠兩種顏色，而沒有「通過」「待修正」這樣的標記，看不到顏色差的人就少拿了一條規則。若同一個資訊還必須左右一行接著一行讀，畫面一縮小，不只圖變窄，句子的閱讀順序也可能變得含糊。</p>
+<p>我們預測：給每個分支一個文字標籤，再把詳細流程以可換行的條列寫在圖後，使用者就能從不止一條路讀懂圖；只把圖片縮小，並不會自動讓其中的字可讀。做練習前先寫三個驗收問句：輸入有誤時去哪裡？何時才會寫入？沒有顏色的話還能分出哪個分支嗎？後續兩種版面都用同樣的問句檢查，不讓美觀先決定分數。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>檔案 → 檢查欄位
+        ├─ 待修正 → 回檔案
+        └─ 通過 → 預覽 → 由使用者確認 → 寫入
+</code></pre></figure>
+<h2>方法：用最小的畫面練習一次</h2>
+<p>將下列內容存成 <code>diagram.html</code>，用自己的瀏覽器打開。不必發布，也沒有其他檔案或額外工具。用一般桌面寬度先看，再把瀏覽器縮到像手機的窄幅，或用開發者工具選大約三百二十 CSS 像素的寬度。第一段模擬作者直接放進去的固定寬行圖；第二段放的是帶短摘要和文字說明的簡化版。短圖的檢查不等於替整站打分，而是給自己一個可照著走的對比。</p>
+<pre tabindex="0"><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;zh-Hant&quot;&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;匯入流程雙版&lt;/title&gt;
+&lt;style&gt;
+  body { max-width: 42rem; margin: 1rem auto; padding: 0 1rem; }
+  .old { overflow-x: auto; }
+  .old pre { width: 48rem; font-size: 1rem; }
+  .steps { overflow-wrap: anywhere; }
+  .steps pre { white-space: pre-wrap; }
+  button:focus-visible { outline: 3px solid #123b86; }
+&lt;/style&gt;
+&lt;main&gt;
+&lt;h1&gt;匯入流程雙版&lt;/h1&gt;
+&lt;h2&gt;版本甲：只給長圖&lt;/h2&gt;
+&lt;div class=&quot;old&quot;&gt;&lt;pre&gt;選取檔案 → 檢查欄位 → 不通過時返回修改，通過後進預覽 → 確認才寫入名單&lt;/pre&gt;&lt;/div&gt;
+&lt;h2&gt;版本乙：流程與文字&lt;/h2&gt;
+&lt;figure class=&quot;steps&quot;&gt;
+  &lt;figcaption&gt;先檢查資料，再由你確認是否匯入&lt;/figcaption&gt;
+  &lt;pre aria-hidden=&quot;true&quot;&gt;檔案 → 檢查 → 預覽 → 確認&lt;/pre&gt;
+  &lt;ol&gt;
+    &lt;li&gt;檢查欄位。不通過便回檔案修改。&lt;/li&gt;
+    &lt;li&gt;通過便開啟預覽。預覽不會改名單。&lt;/li&gt;
+    &lt;li&gt;你按下確認後才寫入。&lt;/li&gt;
+  &lt;/ol&gt;
+&lt;/figure&gt;
+&lt;button type=&quot;button&quot;&gt;試走下一步的焦點&lt;/button&gt;
+&lt;/main&gt;
+&lt;/html&gt;
+</code></pre><h2>結果：窄畫面先看誰必須做更多動作</h2>
+<p>預期甲的內容超過可見寬度時，需要在方塊內橫向移動才能讀完整句子；若來回滑動，讀者還要把第一段與最後一段放在腦中合起來。乙的簡圖只給大概方向，沒有讓圖片單獨背負分支規則。列表可換行，讀者往下就能回答最初的三個問題。操作上可用鍵盤往下讀，切到頁底的按鈕看焦點有沒有真的看得見；那顆按鈕只示範焦點，不代表頁面已實作匯入。若你已使用螢幕閱讀器，可以聽標題與清單是否按預期順序出現。沒有實際用讀屏工具時就不要認定完全沒問題，直接把已看的條件寫明。</p>
+<p>本例隱藏的是讀圖時會被文字完整替代的那個短圖，不是整篇文章。若你從圖中偷偷新增規則，例如「檔案太大會中止」，卻忘記把新內容寫進這個版本的條列，那麼使用輔助工具的人就讀不到。修改時可用一張小表核對：圖中的每個重要箭頭在哪一句有文字對應，哪一條文字提到的操作沒有在圖上畫出。要相信這份表，不妨把圖暫時關掉，請別人只看文字後畫回流程。若他畫不出來，應該先改文字，不是叫他多看幾遍。</p>
+<h2>放回技術文章以前多做兩次檢查</h2>
+<p>第一次用同樣的窄寬試正文和圖：段落應該不用為了讀單字反覆左右捲動；若圖的二維關係不能拆掉，例如一張有多方向連線的資料結構，則保留圖的平移，同時在圖旁提供順序清楚的文字版。第二次只用鍵盤在頁面上看，確認互動控制是否有清楚名稱，焦點不會莫名被圖隱藏或卡在某個元件。畫面上藏在懸浮提示裡的必要資訊自然也應在沒有滑鼠時能拿到。若只有靜態圖和條列，先把閱讀順序處理好，不用把普通圖片硬做成很多可聚焦的格子。</p>
+<p>發佈後文章也會更改。把圖片換成另一款產生器時，舊文字和圖可能開始分歧。比較穩妥的是把圖說與詳細條列和正文放同一份檔案，修改一條業務規則時一起查看。等有讀者回報手機上的某段難讀，可以請他告訴你哪一步找不到答案，而不是只問哪台手機。你就能對照這次的三個驗收問句，知道要補一條文字、換一種標記，還是只是改畫面尺寸。</p>
+<h2>細節不必都擠在替代文字</h2>
+<p>如果實際想放一張真正的圖片，如系統架構的向量圖，先用簡短的替代文字讓人知道這張圖寫什麼，再在附近放一段可定位的詳細描述。這個順序很像看報紙：先知道這篇圖報在講哪件事，再選擇要不要把每一步讀完。若把幾百字的說明全塞進一條沒有段落的替代文字，使用者雖然能聽到內容，卻更難回到其中分支。用正文的清單或小表格，能讓讀者快速跳到失敗或成功那段，不必從頭重聽。反之，若整個圖只是上方文字的裝飾性重複，不用強迫每個讀者再聽一份副本。怎麼分工可按圖真正提供的資訊決定，不看檔名是否像圖片或框架是否自動幫你轉成向量。</p>
+<p>拿上一個例子的三問再加一組：如果我只讀圖後的中文，能重述開始、判斷、結束嗎？如果我只先看一句摘要，知道接下來值得讀哪個段落嗎？如果圖和正文看似講不同的回答，我能知道以哪一則為準嗎？把答案留在驗收筆記中，後續修改不必每次猜原本設計的目的。也可讓兩位讀者分別只用窄手機和只使用鍵盤，要求他們找同一項規則，並記下在哪一步停住。不要把他們的觀察合成一句「大家都覺得難用」；前者可能是畫面寬度，後者可能是順序不清楚，應分別回去核對。</p>
+<p>還有一個刻意的小改動：把乙的第三點拿掉但不改簡圖。這時瀏覽器仍然可能沒有任何橫向捲動，步驟也仍然清楚可見，第三個問題卻答不出來。這個例子說明版面檢查通過不等於內容完整。若工具只能測排版，就額外用文字驗收那三個問句；若文章作者保留的圖說有意義，就請人核對是否足以描述詳圖。兩種測試做完，才能說自己有依據改善了這張圖，而不是只把它縮成行動裝置看起來沒事的一片小圖。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://www.w3.org/WAI/tutorials/images/complex/">W3C WAI：Complex Images</a></li>
+<li><a href="https://www.w3.org/WAI/WCAG22/Understanding/reflow.html">W3C：Understanding Reflow</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/schema-negotiation/"><small>上一篇</small>加一個欄位，為什麼舊程式就讀不懂了</a><a href="/series/lossless-log-sharing/"><small>下一篇</small>把日誌變得可以分享，又不把線索抹掉</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

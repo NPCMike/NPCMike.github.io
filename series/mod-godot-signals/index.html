@@ -4,8 +4,63 @@
 <meta property="og:title" content="Godot 的按鈕不必認識整個遊戲"><meta property="og:description" content="用 signal 把 UI 和遊戲邏輯拆成兩件事。"><meta property="og:url" content="https://npcmike.com/series/mod-godot-signals/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 07 / 20 · 深讀</span></p><h1>Godot 的按鈕不必認識整個遊戲</h1><p class="summary">用 signal 把 UI 和遊戲邏輯拆成兩件事。</p><p>以自製背包為例，按鈕只發出 use_requested(slot_id)，真正判斷是否有道具、能不能用、要不要扣庫存的，是背包系統。按鈕不知道資料怎麼存，之後換鍵盤操作也不用再抄一份使用邏輯。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>按鈕
-  ↓ use_requested
-  ↓ 背包驗證
-  ↓ 更新結果
-  ↓ UI</code></pre></figure><p>最常見的接線錯誤是綁了兩次。開關背包五次後點一次，確認藥水只扣一瓶。另一個測試是讓藥水數量為零，確認 UI 表示失敗，資料也沒有變成負值。</p><h2>同一瓶藥水要能從兩個地方喝</h2><p>給自己的練習專案做兩個入口：背包中的「使用」按鈕，以及鍵盤的快捷欄。兩邊都送出同一種請求，參數只包含欄位識別碼。背包系統才會查該格是否有藥水、角色血量是否有缺口，再決定扣一瓶或拒絕。兩個入口不應自己算血量，也不該分別決定什麼時候顯示警告。</p><p>用這組數字走一次：角色有 40 / 100 HP、包包兩瓶 25 HP 藥水。點按鈕後應為 65 HP、剩一瓶；按快捷鍵應為 90 HP、剩零瓶；再按一次應回報無道具，血量仍為 90。這不只是確認結果對不對，也能抓出「畫面先加血再通知背包」這種順序問題。</p><h2>如果 UI 顯示落後怎麼查？</h2><p>先看拒絕或成功是否都有結果事件。在成功事件帶上新血量和庫存快照，讓 HUD 更新；若只發一句「成功」，HUD 還要再猜兩個數字從哪來。關掉背包不應讓資料停止更新，重新打開時讀一次最新狀態，再收事件。這樣就算用了快捷鍵而沒有開 UI，也不會看到昨天的庫存。</p><p><a href="https://docs.godotengine.org/en/stable/getting_started/step_by_step/signals.html">官方延伸閱讀</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-overlay-official/"><small>上一篇</small>做個資源 HUD，不用去碰遊戲記憶體</a><a href="/series/mod-unity-config-assets/"><small>下一篇</small>Unity 的 ScriptableObject 適合存什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 07 / 20 · 深讀</span></p><h1>Godot 的按鈕不必認識整個遊戲</h1><p class="summary">用 signal 把 UI 和遊戲邏輯拆成兩件事。</p><h2>摘要</h2>
+<p>自製的單機遊戲《沿岸工坊》裡，一份工作台選單要能同時放到練習場和正式關卡。按下按鈕要送出製作請求，但按鈕不必一路找背包、角色和關卡管理器。我們提取一個介面訊號，讓上層場景接手規則，再用成功、缺材料和重複開關三種測試檢查誰在什麼地方被呼叫。這個例子是 Godot 4 的小型專案，不需要任何外部模組或遊戲資料。</p>
+<h2>問題：把按鈕搬進新場景，為何突然不會製作？</h2>
+<p>一開始很容易在腳本裡寫「往父節點走兩次，找到 Player 再呼叫背包」。這在某一場景裡會成功，但每多放一層容器，父節點就換了。為了讓練習場吃得下相同 UI，工程師可能再寫一條特殊路徑；下一張地圖來了，又新增一次分支。真正值得解開的是知道誰需要對誰說話。按鈕只知道使用者按了做手套，背包才知道皮革還夠不夠，關卡知道此時是否允許製作。不要讓按鈕替兩者做決定。</p>
+<p>訊號並不是說「什麼事情都用全域事件傳一遍」。這個案例只需選單告知它的場景，接收者只有一個是可預期的。若把所有按鈕點擊都發到全域匯流排，新的 UI 看起來位置無關，卻很難知道一個動作究竟由誰處理。對範例這麼小的功能，最容易維護的是由上層場景明確把那個選單接到一個處理器。以後隊友開場景就可以找到製作事件的去處。</p>
+<h2>背景：將意圖與結果拆開</h2>
+<p>訊號命名成「請求製作」，而不是「製作成功」。它載有物品識別碼，不帶自填的剩餘皮革數。處理器查背包並處理成功或失敗，再把訊息寫回選單。面板如果只畫「這次點到哪個項目」或「請求已送」，不會意外把尚未完成的物品顯示成已做好。真正的物品數量仍由上層管理，這樣即使玩家同時打開兩個選單，也不會有兩份背包互相蓋結果。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>選單內按鈕 → craft_requested(&quot;gloves&quot;)
+                     ↓
+          上層：查材料、判斷、扣除
+                     ↓
+          選單：只呈現成功或不足
+</code></pre></figure>
+<h2>實作：搭一棵小場景樹</h2>
+<p>在 Godot 建立一個新的 UI 專案，主節點叫 <code>Workshop</code>。下面放一個 Control 節點 <code>CraftPanel</code>，在它下方放 Button <code>MakeGloves</code> 和 Label <code>Feedback</code>。給按鈕一個容易找的文字，例如「做一副手套」。下方是兩支最小腳本，記得把名稱放在對應節點，不要同時在編輯器的 Signals 面板重接第二次。練習刻意用一份固定皮革，而不是打開任何既有存檔。</p>
+<pre tabindex="0"><code># CraftPanel.gd，附於 CraftPanel
+extends Control
+signal craft_requested(item_id: StringName)
+
+func _ready() -&gt; void:
+    $MakeGloves.pressed.connect(_request_gloves)
+
+func _request_gloves() -&gt; void:
+    craft_requested.emit(&amp;&quot;gloves&quot;)
+
+func show_feedback(message: String) -&gt; void:
+    $Feedback.text = message
+</code></pre><pre tabindex="0"><code># Workshop.gd，附於 Workshop
+extends Control
+var leather: int = 2
+
+func _ready() -&gt; void:
+    $CraftPanel.craft_requested.connect(_handle_craft)
+
+func _handle_craft(item_id: StringName) -&gt; void:
+    if item_id != &amp;&quot;gloves&quot;:
+        $CraftPanel.show_feedback(&quot;沒有這個配方&quot;)
+        return
+    if leather &lt; 2:
+        $CraftPanel.show_feedback(&quot;皮革不夠&quot;)
+        return
+    leather -= 2
+    $CraftPanel.show_feedback(&quot;完成；剩餘皮革 %d&quot; % leather)
+</code></pre><p>按下按鈕第一次應看到完成，剩餘皮革是零；再按一次應看到材料不足。換一個全新的場景，只放面板而不接工作台，按鈕不會自己變出背包。這個測試不只是驗證它沒壞，而是確認面板沒有偷渡任何遊戲規則。接著嘗試把面板和按鈕各自放進容器，調整我們明確依賴的節點路徑。容器在工作台與面板之間時，主要要修改場景組裝處；不應在按鈕腳本中擴增每張地圖的完整路徑。本文提供的是測試預期，未假裝有圖形畫面的實測結果。</p>
+<h2>判讀：當畫面重開一次，請求不能跟著加倍</h2>
+<p>很多模組在普通測試時正常，選單一旦關掉再打開，每點一次就製作兩份。建議在處理器入口先暫時印出一個小序號，每次顯示畫面、關閉、重新開啟後，對照按一次增加幾筆。在這個例子裡接線設在各節點的 <code>_ready</code>，如果只是顯示或隱藏既有節點，無須再次接線；若程式改成銷毀並建立新節點，則要把測試對準舊面板是否還在接收結果、新面板是否真的接到本場景。不要把兩種做法混在同一段測試紀錄，只留下「關了一次」。</p>
+<p>UI 的參考方式也可以進一步改為場景內明確的匯出屬性，讓編輯器提供節點欄位。這不會讓系統完全不需要拓撲結構，因為終究要有人把按鈕和處理器接上；它只是把責任集中在一個可以審查的位置。若行為越來越多，可先列出面板需要傳出的意圖和需要接回的狀態，每個訊號挑一個清楚的名稱。不用一開始就準備十個自訂事件，把原本按鈕一次點擊分出沒有接收者的多層轉送。</p>
+<h2>製作會延後完成時，先測誰能取消</h2>
+<p>這個例子在按鈕釋放時立刻完成。如果正式遊戲製作手套要等一秒，最棘手的狀況常常不是倒數動畫，而是玩家在等待時關掉選單。遊戲應先決定「關畫面是否等於取消製作」。若關閉只是讓畫面不見，工作台可以照常完成並更新背包，新面板重新打開時該讀到最新的結果。若關閉真的表示取消，則要送出另一個明確的取消請求，交由負責製作的節點判斷材料是否已扣、能否退回。按鈕消失不能當作自動退材料的事件，否則玩家收到同樣畫面時會因為退出時刻不同失去不同數量。</p>
+<p>你也可以建立一個更接近正式遊戲的驗收序列：開面板、按一次、製作開始後立刻關面板，再回到選單。若團隊選擇把製作當成獨立工作，預期狀態是背包扣兩份材料、出了一件手套，新面板的最近結果顯示成功；若採取消策略，則預期製作沒有完成，材料回到第一次的數值。這兩套結果各自有道理，重要的是保留逐步紀錄，不要讓安裝模組之後才第一次遇到。</p>
+<p>如果快速連點會送出多個製作請求，關按鈕可以減少多餘操作，但核心遊戲仍須處理重複請求。在連點測試中，嘗試先把按鈕停用功能移除，確認即使兩個訊號真的抵達，也只能成功扣一次自己持有的兩份材料。接著恢復停用功能，檢查第二次點擊會得到清楚的畫面回饋，而不是讓人誤以為畫面卡住。這個分層的好處是下一版有人換了面板，製作規則還是能保護同一份背包資料。</p>
+<p>最後讓另一位組員照節點名稱重新建場景，不必使用原本的場景檔。若只有改成 GDScript 之後才知道還漏了一個 Label 或訊號接線，就把缺少的節點記進教學。文章做到這裡，才有辦法區分到底是背包邏輯錯了，還是讀者照圖搭場景根本搭不出同一份結構。</p>
+<h2>結論</h2>
+<p>按鈕做的是把玩家的意圖說出來。上層遊戲做的是判斷這個意圖是否允許、更新資料，然後把結果交還給畫面。當兩個責任分好，你可以換一套圖，不必改背包；把選單換到練習場，也只需接上那裡真正使用的規則。測試過正常製作、材料不足、沒有父場景，以及多次開關之後，才知道這份選單是真的可以搬來搬去。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.godotengine.org/en/stable/getting_started/step_by_step/signals.html">Godot 文件：使用 Signals</a></li>
+<li><a href="https://docs.godotengine.org/en/stable/classes/class_signal.html">Godot 文件：Signal 類別</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-overlay-official/"><small>上一篇</small>做個資源 HUD，不用去碰遊戲記憶體</a><a href="/series/mod-unity-config-assets/"><small>下一篇</small>Unity 的 ScriptableObject 適合存什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

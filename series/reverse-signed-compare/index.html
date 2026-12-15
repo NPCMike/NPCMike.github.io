@@ -4,4 +4,47 @@
 <meta property="og:title" content="FF 跟 01 比，怎麼會有兩個答案？"><meta property="og:description" content="cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。"><meta property="og:url" content="https://npcmike.com/series/reverse-signed-compare/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 11 / 20 · 短讀</span></p><h1>FF 跟 01 比，怎麼會有兩個答案？</h1><p class="summary">cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>0xFF → 255（無號）／-1（有號）；0x01 → 1</code></pre></figure><p>cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。x86 的 JA 是無號的 above，JG 是有號的 greater。拿 8 位元的 FF 和 01 比，前者按無號是 255 大於 1，按有號是 -1 小於 1。看到虛擬碼裡的一個大於號，先回去看比較寬度和條件碼。</p><p><a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-symbols-and-types/"><small>上一篇</small>看得到函式名稱，為什麼看不到參數名？</a><a href="/series/reverse-pseudocode-check/"><small>下一篇</small>反編譯看起來像 C，能直接當成原始碼嗎？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 11 / 20 · 短讀</span></p><h1>FF 跟 01 比，怎麼會有兩個答案？</h1><p class="summary">cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。</p><h2>摘要</h2>
+<p>有一張八位元的資料表，左欄記 FF，右欄記 01。左邊到底比右邊大還是小？如果試著把資料先解出一個固定答案，往往會漏掉欄位是有號還是無號。本篇先用兩種規格各自計算，再將這個差異放回一個有門檻的判斷。接著以自製 C 程式比較兩個函式的輸出，說明為什麼不能只看一條比較指令，就替整個欄位定案。讀者做完後，又能知道哪些樣本特別適合挑來驗證手頭的反組譯猜測。</p>
+<h2>研究問題：把欄位寬度也寫下來</h2>
+<p>十六進位的 FF 是兩個十六進位數字，代表八個位元全為一。當它是一個八位元無號數，所有位置按正權重相加，得到二百五十五。當它是八位元雙補數，最高位提供負的一百二十八權重，其餘位元加起來一百二十七，結果是負一。01 在兩種解讀下都是一。這不是資料把自己變成了兩個版本，而是比較規則指定了兩種不同排序。若你從檔案看來的是 FF，還沒有確定比較會用八、十六或三十二位，就別先假定符號位是這八個位元裡最左邊那個。</p>
+<p>拿 FF 00 作反例。它可能是一個十六位小端欄位，表示 0x00FF；也可能是兩個獨立位元組的前後紀錄。假如它實際是十六位有號的 0x00FF，該寬度的最高位為零，仍是正的二百五十五。所以在紙上寫下「定義寬度」並不是形式上的要求，它直接決定哪一位影響數字正負。本篇固定都是單一八位元欄位，避免這種改變同時影響比較。</p>
+<h2>操作步驟：做兩種規格的對照</h2>
+<p>設定一個門檻一。我們有兩套模型：其一是紀錄器的無號亮度刻度，可能取零到二百五十五；其二是帶正負的溫差刻度，使用八位元雙補數。把兩種用途的位元組填到同一張表，每個值先寫出兩欄，再勾選哪一欄滿足「至少一」。刻意選零、一、七 F、八零及 FF，因為其中幾個跨過符號位，另外兩個在比較門檻的界線上。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>位元組   無號值   有號雙補數值   無號至少一？   有號至少一？
+00         0          0              否              否
+01         1          1              是              是
+7F       127        127              是              是
+80       128       -128              是              否
+FF       255         -1              是              否
+</code></pre></figure>
+<p>先不用 C 型別轉換來從平台行為猜答案，直接把八位元雙補數規則寫成一條算式。這裡的資料來源是明確的八位元無號值；若原值至少一百二十八，解讀成有號值時減二百五十六，否則保留。兩種輸入都在 int 可以安全表示的小範圍，因此本例不仰賴超出範圍的有號轉型結果。算式也讓讀者可以對 FF 說明是二百五十五減二百五十六，不必背答案。</p>
+<pre tabindex="0"><code>#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+
+static int at_least_unsigned(uint8_t raw) { return raw &gt;= 1; }
+
+static int at_least_signed(uint8_t raw) {
+    int value = raw &gt;= 128 ? (int)raw - 256 : raw;
+    return value &gt;= 1;
+}
+
+int main(void) {
+    const uint8_t test[] = {0x00, 0x01, 0x7F, 0x80, 0xFF};
+    for (unsigned i = 0; i &lt; sizeof(test)/sizeof(test[0]); ++i) {
+        printf(&quot;%02X %d %d\n&quot;, (unsigned)test[i],
+               at_least_unsigned(test[i]), at_least_signed(test[i]));
+    }
+}
+</code></pre><p>把程式存成 signed.c，執行 cc -O0 signed.c -o signed，再執行成品。第一欄是位元組原樣，第二欄與第三欄應分別對到表格最後兩欄，零為否、一為是。先驗證表格，不急著看組合語言。假如手算和輸出不同，請以輸入列為單位核對，避免先把邏輯改到符合一套猜測又忘了另一套規格。</p>
+<h2>結果怎麼判讀</h2>
+<p>如果接下來要看 x86-64 反組譯，先標比較指令的實際運算元，再追後面的條件如何使用旗標。比較指令本身不會替數字貼上永久的正負標籤；用什麼條件來取結果，可以反映該段程式選了哪一類排序。還要把「擴充位元寬度」放進時間線：八位元 FF 經零擴充會成為較寬的正二百五十五，符號擴充則會保留負一。若你從後面的較寬比較開始讀，必須回到資料被載入或轉換的指令，確認給比較的是哪個值。</p>
+<p>不要預期工具總會顯示一個教科書上的跳轉。較高等級的最佳化可能使用測試指令、條件寫入，甚至因為門檻固定，將整個分支改寫為與位元模式有關的判斷。這時最有用的做法是先找輸入和輸出，再找能區分兩種解釋的值。若你抽換了資料卻仍只挑 00 和 01，兩套演算法會一直做出相同答案。應同時驗證符號位前後，這就是 7F 和 80 成對的重要性；還可以加 FF，確認另一端不是被偶然的外部條件弄成零。</p>
+<p>一份合格的研究筆記可以寫：「當欄位為 80，分支採否；當欄位為 7F，分支採是。以目前寬度與門檻，一種解釋是以雙補數排序。需核對入口處是否先轉換或已套用其他條件。」這比「一定是有號」更可檢查。結果相符能支持一種解釋，不能單靠幾個輸入窮盡任意程式的所有內部規則。若另有規格定義，應把它寫在一起；如果沒有，應留下一個可用來區分候選解釋的額外案例。</p>
+<h2>對照練習</h2>
+<p>把門檻改成一百二十，再先做表格。7F 在有號與無號都能過；80 在有號不過無號過；01 兩邊都不過。接著想像工具看到的門檻不是小數字，而是較寬位元數的整數，先把兩個運算元的有效寬度列出。如果資訊不夠，應補觀察一條零擴充或符號擴充的路徑，而不是以「十六進位看起來很大」決定。這個練習的重點不在數學變難，而在把圖裡的每一步推理交代完整。</p>
+<p>另一個可做的對照，是令兩邊比較都使用原始的三十二位資料，再刻意讓它們的低八位相同、高位不同。若只抄低位或把整數切錯，原本應不同的兩個樣本會看起來完全一致。讀反組譯時，知道指令實際讀哪一段暫存器，和知道檔案欄位原來有幾個位元組，同樣影響結果。把寬度一起記下，讓接手的人不用再猜你的十六進位數字代表完整值還是截取到的片段。</p>
+<p>還可以讓一位讀者先讀表、另一位只看程式，分開填入每列是否通過，再核對第一次不一致的欄位。兩人都一致，未必證明題意已知，但可以發現把門檻本身漏掉或把等號寫錯的錯誤。尤其在本篇的門檻恰好是一，把「大於」誤寫成「至少」只會在一這一列露餡；若全部只選遠離門檻的樣本，端序或符號判讀都可能對了，仍會帶走一條錯誤的比較規則。先驗證邊界語意，再驗證位元排序。</p>
+<h2>參考文件</h2>
+<p><a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html">Intel 指令手冊</a> 的 CMP、條件跳轉及擴充指令條目可核對旗標和用法。C 的整數提升與轉換可查 <a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">WG14 N1570 草案</a> 的整數轉換章節。原始碼語意和硬體條件的讀法要分開，再以輸入與觀察把兩側對起來。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-symbols-and-types/"><small>上一篇</small>看得到函式名稱，為什麼看不到參數名？</a><a href="/series/reverse-pseudocode-check/"><small>下一篇</small>反編譯看起來像 C，能直接當成原始碼嗎？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

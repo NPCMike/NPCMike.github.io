@@ -4,4 +4,51 @@
 <meta property="og:title" content="中文進了 CSV 就變問號，應該先打開哪裡？"><meta property="og:description" content="先核對檔案位元組，再調整試算表匯入選項。"><meta property="og:url" content="https://npcmike.com/series/csv-text-encoding/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 08 / 20 · 短讀</span></p><h1>中文進了 CSV 就變問號，應該先打開哪裡？</h1><p class="summary">先核對檔案位元組，再調整試算表匯入選項。</p><p>測試資料只有「測試機 A」和兩筆整數。PowerShell 匯出後，同一個 CSV 在程式裡能正常讀，試算表雙擊卻是亂碼。很有可能是開啟時猜錯編碼。</p><p>用已知編碼重新讀入，確認文字再匯出。不要看到介面顯示錯誤，就一直把資料另存新檔；重複轉碼會掩蓋原始問題。PowerShell 版本不同，預設編碼也可能不同，交接時把編碼選項和版本記下。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>Unicode 字串 → 編碼成檔案 → 匯入時解碼 → 畫面文字</code></pre></figure><p>另用包含中文、逗號和換行的固定樣本回歸測試。<a href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding">PowerShell 字元編碼</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/clock-anchors/"><small>上一篇</small>把兩份紀錄排在一起前，先找共同的時間錨點</a><a href="/series/synthetic-golden-file/"><small>下一篇</small>做一份以後不怕改壞的黃金樣本</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 08 / 20 · 短讀</span></p><h1>中文進了 CSV 就變問號，應該先打開哪裡？</h1><p class="summary">先核對檔案位元組，再調整試算表匯入選項。</p><h2>摘要</h2>
+<p>收到一份有中文品名的 CSV，試算表裡卻顯示成問號。第一個動作如果是另存新檔，你可能把原本還好的資料也改壞。這篇用同一張小表製造三種肉眼看起來相似、實際上完全不同的情況：原始位元組沒壞、匯入的人選錯編碼，以及寫檔的人已把中文替換成問號。最後檢查的不是「哪一個編輯器能亮出中文」，而是哪條路徑還能得到使用者本來寫的品名，並且把欄位和價格也完整讀出來。</p>
+<h2>問題：畫面上看到的，不一定在檔案裡</h2>
+<p>文字編碼是一套對照方式：程式先有「茶」這個字符，存成位元組；讀取程式再照某套方式把位元組變回字符。這兩端只要選的是不同的對照表，畫面就可能不對。此時原始中文還藏在檔案裡，讀錯的人可以改選編碼。但有一種情況來得更早：寫檔的人選了一套裝不下中文字的編碼，並且把無法表示的字直接替換。若「茶」真的已經寫成問號，以後再怎麼換讀法，也無法單憑那一個字元知道原先是茶、米還是其他東西。</p>
+<p>所以我們要先問兩件事：問號到底是畫面把資料畫成這樣，還是檔案真的只有問號？即使字形看起來都像出錯，兩個答案的後續處理相反。前者要保留原始 bytes，改匯入選項；後者需要回來源重新匯出。這比「每次看到亂碼就加標記或換編碼」更容易說服團隊為何有些檔案當天就能救回，有些檔案卻要回頭找匯出的人。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>原文字 ──編碼──&gt; 檔案位元組 ──解碼──&gt;畫面
+        這裡換成問號                這裡選錯讀法
+        得回頭找原始資料            仍可拿原件重新讀
+</code></pre></figure>
+<h2>方法：同一張表，做三種輸出</h2>
+<p>在空資料夾存下 <code>csv-lab.py</code> 並執行。第一份檔案是普通 UTF-8，第二份在最前面加 UTF-8 的 BOM，第三份故意在寫入時把 ASCII 無法表示的中文字改成問號。每份包含同樣的兩欄，以及一個含逗號的品名。這額外的逗號不是打字失誤；它用來區分編碼的問題和 CSV 欄位切錯的問題。</p>
+<pre tabindex="0"><code>from pathlib import Path
+import csv
+
+sheet = &#x27;品名,價格\r\n&quot;茶,小&quot;,35\r\n&#x27;
+for name, codec, policy in [
+    (&quot;plain.csv&quot;, &quot;utf-8&quot;, &quot;strict&quot;),
+    (&quot;marked.csv&quot;, &quot;utf-8-sig&quot;, &quot;strict&quot;),
+    (&quot;lost.csv&quot;, &quot;ascii&quot;, &quot;replace&quot;),
+]:
+    p = Path(name)
+    p.write_bytes(sheet.encode(codec, errors=policy))
+    print(name, p.read_bytes()[:16].hex(&quot; &quot;))
+    with p.open(encoding=&quot;utf-8-sig&quot;, newline=&quot;&quot;) as f:
+        print(list(csv.reader(f)))
+
+try:
+    Path(&quot;plain.csv&quot;).read_text(encoding=&quot;ascii&quot;, errors=&quot;strict&quot;)
+except UnicodeDecodeError:
+    print(&quot;ASCII cannot read that file&quot;)
+</code></pre><p>最後一次讀取故意用 ASCII 並明訂遇到錯誤就報錯。你會得到一行「ASCII 不能讀這份檔案」，而不會生成一份佈滿替代字元的新文件。教學中這一步特別重要：讀取路徑不能假裝成功，否則接手的人很可能把被換掉的內容當真，拿去比對商品庫存。若你改用會吞掉錯誤的讀法，輸出看似可以繼續算，代價是原本可以追查的位置被擦掉了。</p>
+<h2>結果與判讀</h2>
+<p>預期前兩份都讀成同一個結構：表頭有品名和價格，首筆資料有「茶,小」和「35」兩欄。前兩份的 bytes 不一樣，但解讀出來的文字相同；有標記的那一份會以三個特定的十六進位值開頭，而這三個值不應成為表頭的一部分。第三份則不同。它仍可以按照 UTF-8 讀取，程式不會報錯，但品名已真的變成問號；只看程式有沒有拋出錯誤，就看不出這一份已經弄丟中文了。</p>
+<p>第一種狀況也有個容易忽略的陷阱：有些匯入工具或整合程式真的會把 BOM 當成欄位名稱的一部分。你在畫面看見「品名」，程式卻可能找不到這個欄位。此時應該印出欄位名稱的實際程式表示，核對前面是否還有不顯眼的字符，再決定讀取時要不要消化標記。這裡選用 <code>utf-8-sig</code>，是為了讓前兩份都用同一種方式讀，不代表大家都必須改用帶標記的檔案。</p>
+<p>接著做第二道檢查。先試著用逗號把第二行直接切開，會看到三格，而不是應有的兩格。原因不是繁中編碼，也不是引號打錯，而是那個逗號身在成對的引號裡，本來就是品名的一部分。最後仍應交給 CSV 解析器決定欄位，而不是自己對每一行切字串。真正的驗收要同時看三項：品名是否正確、欄位數量是否符合約定、數字是否仍在價格欄。只要欄位開始偏一格，另一個資料流程可能就把品名片段當金額。</p>
+<h2>收到同事的檔案時怎麼查</h2>
+<p>先保留未打開另存的附件，再做一份副本試讀。問來源一個具體問題：「你按下載時選的是哪個格式、在哪個畫面看到正常品名？」如果來源畫面已錯，問題比 CSV 更早；如果來源畫面正常但匯出後只有實體問號，你要找的是寫檔規則；若原件可以被某套編碼正確讀成中文，先用匯入選單手動指定，再把規則記進專案，別靠某台電腦剛好猜中。這三條路會走到不同窗口，並不需要輪流安裝一排編輯器碰碰運氣。</p>
+<p>交付時我會附一列真有中文與逗號的測試資料，另附一欄整數，讓收件人三分鐘內看得出文字、分欄和數值有沒有同時對上。若轉成面向人的試算表，又要留一份供程式處理的原始資料，就給這兩份不同名字，記下哪一份是機器的輸入。這樣出事時可以直接拿同一列對照，而不用證明「我這邊開起來沒問題」到底指的是哪個檔案。</p>
+<p>最後留一道練習：將範例的品名換成兩字，先用嚴格方式寫成 ASCII，再改回用問號代替。比對兩次的差異：第一次應拒絕寫出，第二次會成功卻失去原字。再把同一段文字正常輸出成 UTF-8，從原始位元組讀回來。這三個結果比背常見亂碼樣式有用，因為你自己掌握了哪一步保住資料、哪一步把資料丟掉。</p>
+<h2>兩邊怎麼講清楚匯入的約定</h2>
+<p>在正式流程裡，我傾向把匯入約定做成一份小表，交給寫檔的人和讀檔的人各做一次。小表要說明檔案使用哪種編碼、有沒有保留 BOM，以及哪些欄位是數字、哪些欄位雖然全是數字卻是文字代碼。例如一個產品代碼前面有兩個零，開啟後被試算表自動吃掉零，這次不是字元編碼有問題，而是欄位型別被猜錯。小表要同時含中文字、帶逗號的欄位和一個有前導零的代碼，這比只有英文字母和整數的測試表更能看出匯入是否保真。</p>
+<p>如果團隊真的有一些早期系統用不同的檔案編碼，先按來源分開設定，而不是對整批附件套同一個猜測器。只有六個字的小檔尤其難猜，猜錯的結果未必會出現問號，有時會安靜地變成看似正常但答非所問的字。工作上我會記下已確認的來源版本和樣本，而把仍然不明的附件另列一區。只要拿到有正常品名的對照列，就能回過頭逐欄比較；若只拿到一堆亂字，應當先承認還不知道原文，而不是把最像人的猜測寫進庫存。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/csv.html">Python：csv 模組</a></li>
+<li><a href="https://docs.python.org/3/library/codecs.html">Python：codecs 與 utf-8-sig</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/clock-anchors/"><small>上一篇</small>把兩份紀錄排在一起前，先找共同的時間錨點</a><a href="/series/synthetic-golden-file/"><small>下一篇</small>做一份以後不怕改壞的黃金樣本</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

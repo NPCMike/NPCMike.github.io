@@ -4,7 +4,47 @@
 <meta property="og:title" content="先問一個問題：這個 Mod 是誰能決定的？"><meta property="og:description" content="把授權、連線規則與技術能力分開看。"><meta property="og:url" content="https://npcmike.com/series/mod-ownership/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 01 / 20 · 短讀</span></p><h1>先問一個問題：這個 Mod 是誰能決定的？</h1><p class="summary">把授權、連線規則與技術能力分開看。</p><p>看到遊戲有個資源檔，不代表你有權把它公開重新打包。程式碼、素材、音樂也可能各有一份授權。最容易維護的做法是先選有官方 Mod 接口的遊戲，或乾脆拿自己的小專案練習。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>想改的內容
-  ↓ 查使用條件
-  ↓ 只發布獲准的部分
-  ↓ 寫明適用模式</code></pre></figure><p>想做單機介面翻譯？對外發布翻譯文字和載入說明，原素材留給玩家自己從合法取得的版本讀取。多人模式則再查遊戲與伺服器規則，不能把「本機看得到」當作許可。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-json-data/"><small>下一篇</small>換一把劍，為什麼不該重編整個遊戲？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 01 / 20 · 短讀</span></p><h1>先問一個問題：這個 Mod 是誰能決定的？</h1><p class="summary">把授權、連線規則與技術能力分開看。</p><h2>摘要</h2>
+<p>一個模組能運作，和一個模組適合上架，是兩次不同的驗收。這篇拿自製的單機遊戲《雨巷郵局》做例子，寫一個把投遞按鈕換成台語文字、加上提示圖示的模組。三種素材分別來自遊戲本體、模組作者和受署名條款約束的圖庫。我們從檔案清單反推授權紀錄，再用小型驗證程式鎖住發行邊界，最後說明它抓得到什麼、抓不到什麼。</p>
+<h2>問題：一個按鈕裡面有幾種東西？</h2>
+<p>畫面上只有「把信寄出」一個按鈕，素材清單卻可能有一條翻譯、一張按鈕底圖、字型和一段互動音效。這幾個檔案不會因為在同一個畫面就自動用同一套條款。尤其常見的是遊戲程式碼和資產放在同一個儲存庫，首頁標了 MIT，但資產資料夾另有一份說明。若只抄首頁的徽章，最後得到的不是授權紀錄，而是資料來源不全的猜測。</p>
+<p>對這個例子，遊戲原本就能從自己的資料夾讀按鈕底圖。模組只需要送上翻譯與新的提示圖，沒有理由把原版底圖一併塞進壓縮檔。這樣做還有技術好處：遊戲更新底圖時，模組會繼續使用遊戲自己的正式版本；需要維護的只有新增內容。</p>
+<h2>背景：把用途與檔案分開記</h2>
+<p>授權紀錄的核心問題不是「我能不能做 Mod」，而是「我打算以什麼方式交付哪個檔案」。本機測試、公開發行完整模組、公開發布一份內容差異，包含的檔案可能完全不同。以 MIT 授權的程式碼為例，把程式碼或其重要部分隨模組發行，要保留版權和授權文字；這不是看到 MIT 徽章就刪掉原本的檔頭。若一張提示圖使用 CC BY 4.0，也得另外確認署名、授權連結，以及有修改時應如何標示。這裡把兩種素材分成兩列，而不是替整包混寫一行「全部開源」。</p>
+<p>發布清單也不該只留網址。網址會因為上游重整資料夾而失效。實務上多留素材名稱、來源版本、檔名、取得時的雜湊，還有當時所依據的授權文件位置。假如後續有人問「你用的是哪個圖示」，不用拿發行後的最新版猜；可以對照發行當時的檔案內容。雜湊證明的是檔案版本，不會證明授權成立，兩種證據要分開看。</p>
+<h2>方法：做一份真的可以核對的發行包</h2>
+<p>先在自家遊戲新增文字鍵 <code>ui.send_letter</code>。基礎遊戲載入字串後，模組以同一個鍵提供替換值，遊戲仍自行載入原有底圖。模組只需三個檔案：替換文字、提示圖和署名文件。把待發行檔案全部放到新的暫存目錄；不要直接把工作目錄壓成 ZIP，因為草稿、備份和原始素材會不經意跟進去。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>遊戲本體：按鈕底圖 + 預設文案
+                      ↓ 覆寫一個字串鍵
+模組包：翻譯 JSON + 新提示圖 + 素材署名
+                      ↓
+成品：遊戲自己的底圖 + 模組提供的新文字與圖示
+</code></pre></figure>
+<p>接著在暫存目錄外寫一份檔案對照。如果加入新版文字，可以新增檔名或保留原名；無論怎麼做，清單和實際目錄都必須對得起來。以下用 Python 標準函式庫做發行檢查。這個版本故意不去解析授權全文，也不嘗試替作者決定法律問題，只判斷打包內容和維護者核准的檔名是否相等：</p>
+<pre tabindex="0"><code>from pathlib import Path
+
+stage = Path(&quot;stage&quot;)
+expected = {&quot;text/hak.json&quot;, &quot;icons/post.svg&quot;, &quot;CREDITS.md&quot;}
+actual = {
+    item.relative_to(stage).as_posix()
+    for item in stage.rglob(&quot;*&quot;) if item.is_file()
+}
+extra = sorted(actual - expected)
+missing = sorted(expected - actual)
+print(&quot;多出：&quot;, extra, &quot;缺少：&quot;, missing)
+raise SystemExit(bool(extra or missing))
+</code></pre><p>測試別只跑一次成功情境。先放齊三個檔案，程式預期會列出兩個空清單，結束狀態為零。再複製一張你自己畫的假底圖進去，放成 <code>original/button.png</code>，模擬同事不小心把基礎素材帶進發行目錄。這時程式預期多出該檔，結束狀態為一。最後把署名檔挪走，驗證程式能明確把它列成缺少項目。三個案例分別回答「允許的內容發得出去」、「額外檔案會被看見」和「必要告知不會無聲消失」。</p>
+<h2>判讀：過得了檔名檢查，不代表過得了內容檢查</h2>
+<p>假設圖庫換檔，新的圖示仍叫 <code>post.svg</code>，檢查器照樣通過。若預期分發的檔案固定，可以比較檔案雜湊，將內容變更變成明確的重新審查契機。但雜湊更新不是按鈕式批准。更新它之前，素材審查人員要重新釐清來源、版本、條款，以及署名有沒有跟著改；不能只從畫面上看起來差不多就照抄。</p>
+<p>有些模組是組合式發布：網頁展示預覽，下載包只帶文字，另有影片示範。這時每個交付物都要知道自己帶了什麼。網頁截圖裡的原版素材並不會因為沒進 ZIP 而從公開頁面消失；但能不能展示，要回到該素材和發行方式的條件判斷，不是驗證程式能回答的問題。自己團隊也要約定誰查來源、誰確認紀錄、誰製作壓縮檔。把三件事都寫進測試紀錄，比留一句「看起來沒有問題」更容易讓下一個維護者接手。</p>
+<h3>發布前留一張可以交班的小表</h3>
+<p>小表只記決策和證據：翻譯文字是這一版由誰寫的，提示圖源自哪個版本，底圖為何不用發，署名檔何時跟著更新。每列最好各有一個能推翻它的條件。比如圖示若換成另一款，原紀錄失效；若只是遊戲更新基礎底圖，模組沒有攜帶它，則不用重做本次的圖示審查。團隊遇到模組同時改文字與圖示時，這張表會把兩件事拆回獨立工作：翻譯校對不必卡著等待圖庫回信，圖示也不會因為翻譯已核准而被連帶放行。若關係複雜到一張表寫不清楚，可先縮小這一版，把確定可以交付的文字做好，其他圖示放回下一版。對玩家來說，少一個不確定的圖案，比一份上架兩週後必須撤回的模組可靠。</p>
+<p>實際核對時，我會請沒有參與製作的同伴從空目錄解壓發行包，照署名檔找提示圖的上游，並確認遊戲本體能自行提供底圖。兩個動作要都成立。如果找得到上游，但把模組移出工作目錄就無法載入，通常是測試時隱性依賴了未隨包發布的素材；反過來，如果模組能跑而同伴找不到來源，代表發行流程沒有把依據交給接手的人。</p>
+<h2>結論</h2>
+<p>可靠的 Mod 發行流程會先把素材拆成可查的單位，再按發行目的決定哪些檔案真的需要交付。這個流程最有用的地方，不是讓每個人背熟授權名稱，而是讓兩位團隊成員隔一個月回來，仍能知道打包的是哪個版本、為什麼可以帶它、漏檔時去哪裡補。若找不到依據，先採用自製素材或只發布差異資料，通常比把來源不明的整份資產裝進壓縮檔省下更多維護時間。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://opensource.org/license/mit">Open Source Initiative：The MIT License</a></li>
+<li><a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons：Attribution 4.0 International</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-json-data/"><small>下一篇</small>換一把劍，為什麼不該重編整個遊戲？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

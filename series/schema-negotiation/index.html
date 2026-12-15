@@ -4,5 +4,49 @@
 <meta property="og:title" content="加一個欄位，為什麼舊程式就讀不懂了"><meta property="og:description" content="資料格式版本和應用程式版本分開管理。"><meta property="og:url" content="https://npcmike.com/series/schema-negotiation/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 12 / 20 · 深讀</span></p><h1>加一個欄位，為什麼舊程式就讀不懂了</h1><p class="summary">資料格式版本和應用程式版本分開管理。</p><p>假設隊友用 v1 工具匯出題目筆記，你的 v2 要加入「證據連結」。如果新欄位不是必要資料，新舊版本可以約定未知欄位忽略；如果舊程式無法保存它，就提醒使用者別以舊版另存。</p><p>用簡單的 schema_version 附在內容裡，針對必填與選填欄位明訂行為。讀取不支援的大版本時，清楚說明不相容並保留原始檔，不要猜著讀後再把檔案寫回去。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>舊 v1 → v2：新欄位使用預設
-新 v2 → v1：可讀性與可寫性分開檢查</code></pre></figure><p>改格式前先做「舊讀新、新讀舊、往返另存」三組測試，分別標記可讀和不遺失資料。</p><h2>演練一次真的往返</h2><p>做兩個小檔：舊檔只有題目 ID 和筆記內容，新檔同時帶入一個不含機密的 <code>reference</code> 欄。先讓新版讀舊檔，確認畫面能顯示筆記且證據欄為空；接著用舊版開新檔。如果舊版畫得到原本文字，不代表它能無損存回。真正要驗的是：用舊版另存成新檔，再交還新版，看看 <code>reference</code> 是否還在。</p><p>如果欄位在往返時不見了，可以明確設定舊版「允許唯讀、禁止覆寫」，並在 UI 說明理由。另一條路是讓舊版保留未知欄位，前提是設計便允許不解讀的資料原樣往返。這兩種做法要選一個，別把「檔案打得開」當成隱含承諾。</p><p>擴充格式時同時考慮缺少欄位、空字串和明確為 null 是否代表不同狀態。假設沒有 <code>reference</code> 是舊檔，而空值表示使用者刻意清除連結，測試就應各有一份。最後在 README 寫相容矩陣，讓隊友能從版本號查到應該更新工具、改用唯讀，還是可以直接存回。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/two-layer-repro/"><small>上一篇</small>問題重現要寫兩層：怎麼做、怎麼知道有問題</a><a href="/series/wcag-text-diagrams/"><small>下一篇</small>畫技術圖前先想：用手機的人看得到什麼</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 12 / 20 · 深讀</span></p><h1>加一個欄位，為什麼舊程式就讀不懂了</h1><p class="summary">資料格式版本和應用程式版本分開管理。</p><h2>摘要</h2>
+<p>匯出格式原本只有品名與數量，後來多了一欄付款幣別。工程師本來只想附上有用資訊，卻發現舊的匯入器全部拒收；趕緊把欄位設成可選之後，另一個讀取程式又把沒有幣別的值一律假定為台幣。本篇用兩個極小的 JSON 物件，以及兩種讀取規則，分辨「資料能讀進來」和「資料進來後仍有原來的意思」。最後把增加欄位的決策寫成新舊雙方都能按表驗收的約定。</p>
+<h2>問題：看起來只是補一欄，行為卻變了</h2>
+<p>人類看表格時見到不認識的欄位，通常會跳過；有些程式也這麼做。有些程式則是在匯入前核對欄位名稱必須正好符合預期。兩種做法都可能合理：若所有多出欄位都只是附註，忽略會讓向前演進較容易；若多出欄位其實是曾經寫錯的欄位名稱，安靜忽略則會讓匯入者以為資料完整。不能只從格式是 JSON 還是 CSV 判斷到底屬於哪一種。格式管的是怎麼讀，程式自己的約定才管讀進來後該如何處理。</p>
+<p>而且欄位加上去之後，新程式也要想舊資料怎麼解讀。缺欄位、欄位存在但為空、明確填入數值，未必可以放在同一桶。比如沒有付款幣別，可能是上一版沒這個功能，也可能是新約定允許人工暫時不填。只有在團隊知道舊版都是單一幣別時，才有證據用預設值補上去。如果之前混過不同地區的資料，不帶幣別就是未知，不應該替來源猜。這篇先用數量欄位建立可以心算的案例，再把相同判斷帶回付款範例。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>舊寫入端 {品名, 數量}            ─┐
+新寫入端 {品名, 數量, 單位}      ─┼─&gt; 新／舊讀取端各自驗收
+新端帶空 {品名, 數量, 單位:null} ─┘
+</code></pre></figure>
+<h2>方法：做出兩種讀取器逐格比較</h2>
+<p>將下方存成 <code>fields.py</code>、用 Python 3 執行。它不依賴 JSON Schema 套件；只是把嚴格讀取與允許額外欄位的規則寫明，便於看出差異。讀取器甲要求正好只有品名和數量；讀取器乙讀取相同的資料並另外保留單位狀態。實驗假定舊資料確實是記件數，因此乙在欄位不存在時可以回傳「件」。欄位存在但填空則用「待確認」，讓兩種情況在測試輸出中能區分。</p>
+<pre tabindex="0"><code>old = {&quot;name&quot;: &quot;tea&quot;, &quot;quantity&quot;: 2}
+new = {&quot;name&quot;: &quot;tea&quot;, &quot;quantity&quot;: 2, &quot;unit&quot;: &quot;盒&quot;}
+not_yet_known = {&quot;name&quot;: &quot;tea&quot;, &quot;quantity&quot;: 2, &quot;unit&quot;: None}
+
+def fixed_reader(row):
+    if set(row) != {&quot;name&quot;, &quot;quantity&quot;}:
+        return &quot;欄位不符&quot;
+    return row[&quot;quantity&quot;]
+
+def changed_reader(row):
+    q = row[&quot;quantity&quot;]
+    if &quot;unit&quot; not in row:
+        return q, &quot;件&quot;
+    if row[&quot;unit&quot;] is None:
+        return q, &quot;待確認&quot;
+    return q, row[&quot;unit&quot;]
+
+for label, data in [(&quot;OLD&quot;, old), (&quot;NEW&quot;, new), (&quot;UNKNOWN&quot;, not_yet_known)]:
+    print(label, fixed_reader(data), changed_reader(data))
+</code></pre><h2>結果與判讀</h2>
+<p>預期的第一列會印出舊讀取器接受二，新讀取器讀成二件。第二列舊讀取器拒絕，新讀取器讀成二盒。第三列舊讀取器仍拒絕，新讀取器留下數量二且單位待確認。若你把程式改成只要能讀到數量就回傳「成功」，第二列看似過了，仍不能保證合計行為正確。二盒不一定等於二件，少的不是一欄裝飾，而是一個影響解讀的值。資料能進函式和接收端能忠實使用是兩件事。</p>
+<p>再做一次改動，把新讀取程式中「沒有欄位」的情況和「欄位存在但填空」的分支合在一起。現在第三列也會被讀成二件。想像匯出端只是尚未確認包裝單位，入庫表卻把它列入件數合計。若這是不能接受的結果，那麼你的驗收測試就不僅要確保新版能接受舊欄位，也要測出「不該轉成預設值」的輸入。把這一列寫在格式說明裡，比光列 JSON 的可選欄位更能防止兩端各自猜意思。</p>
+<h2>給發布順序畫一張表</h2>
+<p>要決定更新順序，我會建立四個格子：舊寫入對舊讀取、舊寫入對新讀取、新寫入對舊讀取、新寫入對新讀取。不要只測開發機上的最後一格。假設讀取端統一由你更新，可以先更新讀取器、保留舊寫入格式，確定第二格符合舊約定；接著才讓寫入器開始帶新欄。倘若一部分下游不在你手上，不能假裝知道他們的讀取規則。比較穩妥的安排是把新格式做成另選或另一路徑，讓使用者先測自己的工作流，不是登入第一天就被碰到新欄。</p>
+<p>表格的欄位還應寫清楚方向。若有人只寫「向後相容」，另一個人很可能以為新資料能給舊程式讀，作者想的卻是新程式能讀舊資料。把「誰產生、誰讀取、接受後得到什麼」三欄打開，就不用在會議裡為術語爭辯。原有讀取端如果之後會下線，也寫下何時可以停止保留舊格式，以及哪些實際使用者已確認完成切換。這屬於部署證據，和資料驗收要各留一筆紀錄。</p>
+<h2>如何發現約定已經變質</h2>
+<p>最後練習替這份格式改一件比較棘手的事：把原本的金額欄從新台幣的元改成分，保留原名稱和資料型別。表面比增加欄位更相容，因為舊程式一點也不會報錯；結果卻大幅偏離。讀者可先寫一行期待結果：「值一百，在舊規格和新規格由誰解成多少錢？」如果同一數字會被解成不同單位，就不應當悄悄沿用原有欄名與格式。把這樣的語意變更另外標成明確版本，能使舊讀取器選擇拒絕或要求轉換，而不會自然產生錯誤帳目。這一題的驗收不是列出最多屬性，而是交接的人拿一個有辨識力的值，就能看出自己讀的是哪一版。</p>
+<p>把這個例子帶去團隊規格討論時，可以請不同角色在紙上各畫一次完整流程。匯出端要決定什麼時候填新欄，匯入端要說沒有新欄怎麼處理，報表端則要說哪種資料可以一起合計。三個人若對「空白」的解釋不同，先不要靠更嚴格的資料型別快刀斬亂麻；先找到那條規則應歸哪個角色決定，把真實的混合資料做成兩三筆樣本。等各方同意案例的答案，才有能守住的格式，而不是只有一份漂亮的定義文件。</p>
+<p>若約定已發布，也不能只說「按最新文件」。留一份舊資料的完整樣本，再附新版的最小改動。排查的人要能把某份資料對照到當時的寫入器版本，而不是看見一個欄位沒有填，就自動當成最新格式輸出不完整。另可在匯入器報告拒收時指出欄位名稱與原因，避免只有「格式錯誤」逼對方猜。仍要小心別把整列客戶資料附進錯誤訊息；一個欄位路徑和無法解讀的類型通常就夠讓維護者找到正確位置。把升級過程當一小次資料交接來設計，比寫完新欄再通知人家加參數穩定得多。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc8259">RFC 8259：JSON 資料交換格式</a></li>
+<li><a href="https://json-schema.org/understanding-json-schema/reference/object">JSON Schema：Object 與 additionalProperties</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/two-layer-repro/"><small>上一篇</small>問題重現要寫兩層：怎麼做、怎麼知道有問題</a><a href="/series/wcag-text-diagrams/"><small>下一篇</small>畫技術圖前先想：用手機的人看得到什麼</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

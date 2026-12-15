@@ -4,4 +4,43 @@
 <meta property="og:title" content="ELF 的 Segment 跟 Section 差在哪？"><meta property="og:description" content="自己編一個只有三行輸出的程式。"><meta property="og:url" content="https://npcmike.com/series/reverse-elf-segments/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 02 / 20 · 短讀</span></p><h1>ELF 的 Segment 跟 Section 差在哪？</h1><p class="summary">自己編一個只有三行輸出的程式。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>連結器看 Section ｜載入器看 PT_LOAD</code></pre></figure><p>自己編一個只有三行輸出的程式。連結階段會區分指令與唯讀文字，載入器則依 Program Header 描述建立映射，並不需要逐一理解區段名稱。找載入位址時，先看 Program Header 的檔案起點、虛擬位址與長度，再用 Section Header 補語意。當 PT_LOAD 的 p_memsz 大於 p_filesz，多出的尾段補零，不表示磁碟還藏了一段資料。</p><p><a href="https://gabi.xinuos.com/elf/07-pheader.html">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-pe-addresses/"><small>上一篇</small>同一條指令，為什麼有三個位址？</a><a href="/series/reverse-macho-load-commands/"><small>下一篇</small>Mach-O 的 Load Commands 在說什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 02 / 20 · 短讀</span></p><h1>ELF 的 Segment 跟 Section 差在哪？</h1><p class="summary">自己編一個只有三行輸出的程式。</p><h2>摘要</h2>
+<p>把一個 ELF 檔交給工具列出 Section，會看見程式碼、資料、符號與除錯資訊；改看 Segment，卻只剩少量描述區間的紀錄。兩張表沒有互相矛盾，它們只是為了不同階段而設計。本文編譯一個只回傳小整數的程式，從程式碼區段一路對照到載入區間，再把已初始化資料、零初始化資料及除錯資訊分開。讀完可以自己用工具輸出回答：「這個東西佔的是哪一種空間？我眼前看的數字又是哪張表的座標？」</p>
+<h2>問題設定：先決定要回答哪個階段</h2>
+<p>如果你要找編譯器把哪些函式放在一起，或工具是否能讀到行號，應先讀 Section Header Table。它從檔案組成的角度，把映像切成讓編譯器、連結器、除錯器和其他工具容易辨認的資料。載入器則關心哪些檔案位元組要映射到記憶體、映射完成需要多少空間、區間採何種權限。這些資訊主要從 Program Header Table 取得。表裡的每條紀錄也未必都是要載入的區間；先找型別為 LOAD 的紀錄，再依問題查看其他型別。</p>
+<p>很多人第一次看到兩張表，直覺會找一對一關係。實際上，一個載入區間往往同時涵蓋多個 Section；某些 Section 根本不是執行映像的一部分。反過來，區間中也可能包含標頭或對齊填充，不能把每個位元組都歸到你認得名字的 Section。用「按工作需求製作的兩張地圖」來記，比把 Segment 當成比較大的一種 Section 好懂。</p>
+<h2>教學樣本</h2>
+<p>使用有 C 編譯器與 GNU binutils 的 Linux 環境。建立一個名為 sample.c 的檔案，包含三種容易辨認的東西：含初值的變數、全部從零開始的陣列，以及進入點使用兩個物件的程式碼。這個程式不讀外部檔案，也不需要系統權限。只為看靜態輸出時不需要執行；若自行執行，預期退出碼是七，該值刻意不是一般應用程式用來回報成功的零。</p>
+<pre tabindex="0"><code>volatile int initial = 7;
+volatile unsigned char zeros[8192];
+
+int main(void) {
+    return initial + zeros[2];
+}
+</code></pre><pre tabindex="0"><code>cc -O0 -g sample.c -o sample
+readelf -SW sample
+readelf -lW sample
+</code></pre><p>開啟除錯資訊的目的是提供一個「在檔案內但通常不載入」的對照例；用零初始化的大陣列，是讓檔案大小與記憶體大小的差異有比較明顯的訊號。監看兩個變數有助於保留讀取。不要一開始就比較自己與同學的數字：工具鏈、預設 PIE、頁面大小和對齊都可能改變欄位的實際值。比較同一個檔案的兩份表，再比較不同檔案，才不會混淆問題。</p>
+<h2>操作步驟</h2>
+<h3>用 Section 先做檔案清點</h3>
+<p>在第一份輸出找文字、初始值、零初始化和除錯相關的列。檢查名稱之外的型別、旗標、位址、偏移和大小。一般的 .text 是程式碼；.data 常放已初始化的可寫物件；.bss 常以 NOBITS 表示需要記憶體空間，但其內容不佔等量的檔案位元組。除錯列可能有完整的檔案大小，卻沒有表示載入配置的旗標。若工具鏈的名稱不同，回到旗標和型別判讀，不要把名字當成格式本身的承諾。</p>
+<p>為了避免把大小和座標混在一起，可以畫兩欄。左欄寫「檔案起點、磁碟有效長度」，右欄寫「映像起點、邏輯長度」。有些列在兩邊都有東西，有些只適合放在其中一邊。看到 NOBITS 還要特別注意：工具可能仍印出一個 Offset，不能因欄位不是空白就把那段數值當成可連續讀取的原始內容。</p>
+<h3>到 Program Header 對應載入視角</h3>
+<p>在第二份輸出找到區段對應至載入區間的表。先把 .text 對應到哪個 LOAD 紀錄抄下來，再對照旗標。對這個小程式，程式碼一般出現在允許執行的映射；已初始化資料及零初始化資料則常同時出現在可寫的映射。這兩列是同一個區間的一部分，並不表示檔案上看起來有同樣長度。此處不要把「通常分在幾個區間」背成固定數目，重點是找到每個區間究竟覆蓋誰。</p>
+<p>對照最後一個可寫區間的檔案大小與記憶體大小。如果記憶體大小較大，讀者可以把它想成前面一段可由檔案提供，後面新增加的初始化內容為零。它未必與自己宣告的八千多個位元組完全相等，因為區間內也可能包含其他物件和填充。不要把差值直接標成「陣列精確大小」，應先回 Section 或符號資料去核對。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>檔案視角：         .text     .data    .bss(不存內容)     .debug_info
+                    │         │           │                  ╳
+載入視角：   LOAD／可執行   LOAD／可寫（含需要補零的尾段）      不必映射
+</code></pre></figure>
+<h3>對同一份來源做一次對照建置</h3>
+<p>重新編譯但拿掉除錯選項，輸出為 sample-nodebug。先只比較是否仍有除錯相關的 Section，接著看 Program Header 的主要 LOAD 區間是否仍有同樣的用途。只改這個開關，不要同時把最佳化等級也換掉。若地址數字不完全一樣，先解釋它們各自對應哪個角色，再檢查位置或大小是否真的影響結論。這樣做可以讓「檔案包含除錯資訊」與「執行映像需要映射哪些位元組」變成兩件可分開檢查的事。</p>
+<h2>結果怎麼判讀</h2>
+<p>以上是驗收時應找的訊號，不是每個發行版的固定輸出。如果你找到除錯資料，但在載入表看不到它，先檢查是否是預期的一種檔案資料，而不是立刻判定區段表遺漏。相反地，看到某些 LOAD 的記憶體比檔案大時，不要直接說那段檔案遭到截斷；先問映像是否有零初始化資料。把同一份檔案的兩張表並排之後，便能讀出差異的理由。</p>
+<p>還可用簡單的自我測驗複查：某個欄位在檔案中存在，你能定位它的偏移，但沒有進入載入映像，應該去哪張表找？答案是 Section 表。若同事問一塊記憶體映射是不是可寫，則應回到對應的 Program Header，或觀測實際行程的環境；僅僅看名字不夠。在行程中某地址能不能解參照，也不該只靠靜態檔案名稱推論，實際執行可能有更多映射和權限變化。</p>
+<h2>常見錯誤與筆記方式</h2>
+<p>第一種錯誤是拿檔案偏移去比較虛擬位址。兩者通常都以十六進位呈現，數值很容易讓人有「看起來剛好能對上」的錯覺。把欄名和單位抄下來，可以避免把兩個座標系堆在同一欄。第二種錯誤是認為所有使用 Program Header 的工具必然忽略 Section：不同工具可能同時使用兩張表，只是它們做不同的決策。第三種錯誤是把所有可寫區域都理解成預先存在磁碟的全零資料；這正是大陣列教學樣本最適合糾正的地方。</p>
+<p>建議最後留下三句：這個符號或資料在哪個 Section；那個 Section 是否落在某條 LOAD；接著這條 LOAD 在磁碟和映像各占多少、權限標成什麼。把結論寫成三句，就不會再用「在某個段裡」含糊帶過。遇到特殊區間也要保留紀錄原本的型別，避免硬把執行緒區域儲存等紀錄套進這個單純例子。</p>
+<h2>延伸閱讀與一手來源</h2>
+<p>可對照 <a href="https://refspecs.linuxfoundation.org/elf/gabi4+/ch5.pheader.html">System V ABI 的 Program Header 說明</a>、<a href="https://refspecs.linuxfoundation.org/elf/gabi4+/ch4.sheader.html">Section Header 說明</a> 與 <a href="https://sourceware.org/binutils/docs/binutils/readelf.html">GNU readelf 手冊</a>。進一步可以拿自行建置且可安全替換的連結腳本，觀察區段順序變動是否真的改變載入區間；一開始不必動到執行檔，光是把兩份工具輸出讀準，就可以排除不少逆向筆記裡的錯位。</p>
+<p>本次另外用範例實際建置兩份版本：帶除錯資訊的成品列出 .debug_info 且沒有載入旗標，不帶除錯資訊的成品沒有該列；具有執行權限的 LOAD 同時覆蓋了 .text 的位址，最後一條可寫 LOAD 的檔案大小為 0x214、記憶體大小為 0x2240。自行啟動範例後退出碼是七。這組數值只是這一次的建置結果，適合拿來練習辨認欄位，不適合拿來當作工具鏈版本無關的固定答案。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-pe-addresses/"><small>上一篇</small>同一條指令，為什麼有三個位址？</a><a href="/series/reverse-macho-load-commands/"><small>下一篇</small>Mach-O 的 Load Commands 在說什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

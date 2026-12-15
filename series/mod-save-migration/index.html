@@ -4,8 +4,65 @@
 <meta property="og:title" content="更新 Mod 後，舊存檔別用刪除解決"><meta property="og:description" content="在自製遊戲中用版本號和備份做存檔遷移。"><meta property="og:url" content="https://npcmike.com/series/mod-save-migration/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 05 / 20 · 深讀</span></p><h1>更新 Mod 後，舊存檔別用刪除解決</h1><p class="summary">在自製遊戲中用版本號和備份做存檔遷移。</p><p>第一版存檔把玩家等級叫 level；第二版改叫 characterLevel。新版不能一讀到沒有新欄位就把玩家當成 1 級，應以讀到的版本選擇遷移函式。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>舊存檔 v1
-  ↓ 備份
-  ↓ level=17
-  ↓ v2 characterLevel=17
-  ↓ 讀回驗證</code></pre></figure><p>先解析並驗證舊檔，備份後再把新版寫到暫存檔。確認新檔可以讀回，才在同檔案系統替換舊檔；任一步失敗就保留舊檔。拿等級 17 的樣本驗收，不要只測一開始就是 1 級的範例。</p><h2>三份檔案，不要只留一份</h2><p>想像正式檔案叫 slot01，讀進記憶體以後，先讓畫面顯示獨立的遷移結果，再碰磁碟。若玩家資料有 level=17、金幣=219、最後一關=forest_03，新版結果只應改欄名，不應改任何值。保留 slot01 的備份，寫 slot01.tmp，完成驗證才替換；若在寫到一半時故意中斷，重新啟動應回到可讀取的舊版存檔，而不是自動建立一個空白存檔。</p><h2>一個常被漏測的情況</h2><p>會讀 v1 不意味著能直接升到每個未來版本。若 v3 又把關卡 ID 移進 progress，可以按 v1→v2→v3 逐步遷移，每一步都有自己的輸入和輸出測試。遇到存檔版本比你的程式新，就告知需要更新，不要猜。讀取新版存檔失敗後還顯示「已修復」、實際上覆蓋玩家進度，是可以避免的。</p><p>第一次開機測「有成功遷移」，第二次再開測「不會再遷移一次」。我會特別檢查這兩次顯示的金幣是不是都為 219；只要它有任何變化，遷移就做了不該做的事。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-load-order/"><small>上一篇</small>兩個 Mod 都改同一件裝備，誰說了算？</a><a href="/series/mod-overlay-official/"><small>下一篇</small>做個資源 HUD，不用去碰遊戲記憶體</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 05 / 20 · 深讀</span></p><h1>更新 Mod 後，舊存檔別用刪除解決</h1><p class="summary">在自製遊戲中用版本號和備份做存檔遷移。</p><h2>摘要</h2>
+<p>一個單機遊戲的資源模組原先把金幣寫在存檔頂層，新版本想把不同種類的貨幣一起收在錢包。舊存檔本身沒壞，新程式卻讀不懂舊結構。這篇用可自行製作的兩份資料解這個問題：保留原檔、明確辨識版本、單向轉換，再分別檢查玩家資產、未改欄位和重複載入。讀者可以拿相同方法測自己的遊戲，不必對任何第三方存檔動手。</p>
+<h2>問題：什麼叫作讀成功？</h2>
+<p>假設第一次啟動時沒有看到錯誤，遊戲看起來讀成功了。玩家打開錢包才發現原本三十枚金幣變成零。這不是一個比閃退更小的問題；沒有訊息的錯誤寫回，常常讓修正變難。這裡用三條檢查定義成功：舊有金幣數要完全相同，和錢包無關的玩家名稱未被改寫，重複讀取同一個新存檔不再產生變化。只靠畫面能進入遊戲，無法斷言這三點有成立。</p>
+<p>版本整理還得決定資料是由誰升級。如果舊存檔同時含有遊戲主體和數個模組各自的欄位，莫名把整段未知資料丟掉，可能擱淺另一個模組。比較容易維護的方式，是每一份功能只碰自己擁有的資料欄，對自己不理解的內容先完整交還。在自製練習裡，為了把焦點放在轉換，遊戲存檔先只有單一主要版本欄。正式多模組作品則可讓不同模組的命名空間各保存自己的版本號。</p>
+<h2>方法：看版本，完全驗證後才改寫</h2>
+<p>存檔版本一有 <code>gold</code> 和 <code>player</code>。版本二把原本金幣換成 <code>wallet.gold</code>，又給尚未使用的銀幣一個零的預設值。金幣不是預設零，因為舊版其實已經替玩家記帳。遇到不認得的版本，也不要假裝它就是版本一。拒絕讓較舊的程式覆寫未來格式，比看起來「支援所有版本」更重要。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>原檔（一版） → 解析與確認 → 轉換候選（二版） → 驗證欄位
+     │                                               │
+     └ 原檔保留                                 寫到新檔
+</code></pre></figure>
+<p>把下方程式存成 <code>migrate.py</code>，以本機 Python 3 執行。輸入是當下建立的字典，不會開啟或改寫使用者的真實存檔。升級函式先複製輸入資料，在版本一確認原本金幣合法；轉換完以新版規則核對兩個數值。使用名稱和物品欄當對照，能觀察沒有重建整份存檔。</p>
+<pre tabindex="0"><code>from copy import deepcopy
+
+def integer_amount(v):
+    return type(v) is int and v &gt;= 0
+
+def migrate(src):
+    if not isinstance(src, dict):
+        raise ValueError(&quot;save is not an object&quot;)
+    doc = deepcopy(src)
+    version = doc.get(&quot;version&quot;)
+    if type(version) is not int:
+        raise ValueError(&quot;invalid version&quot;)
+    if version == 1:
+        if &quot;wallet&quot; in doc or not integer_amount(doc.get(&quot;gold&quot;)):
+            raise ValueError(&quot;conflicting or invalid old balance&quot;)
+        doc[&quot;wallet&quot;] = {&quot;gold&quot;: doc.pop(&quot;gold&quot;), &quot;silver&quot;: 0}
+        doc[&quot;version&quot;] = 2
+    elif version != 2:
+        raise ValueError(f&quot;unsupported save version {version}&quot;)
+    wallet = doc.get(&quot;wallet&quot;)
+    if not isinstance(wallet, dict) or not all(
+        integer_amount(wallet.get(k)) for k in (&quot;gold&quot;, &quot;silver&quot;)
+    ):
+        raise ValueError(&quot;invalid wallet&quot;)
+    return doc
+
+old = {&quot;version&quot;: 1, &quot;gold&quot;: 30, &quot;player&quot;: &quot;小岑&quot;, &quot;bag&quot;: [&quot;map&quot;]}
+new = migrate(old)
+assert new[&quot;wallet&quot;] == {&quot;gold&quot;: 30, &quot;silver&quot;: 0}
+assert new[&quot;bag&quot;] == old[&quot;bag&quot;] and new[&quot;player&quot;] == old[&quot;player&quot;]
+assert old[&quot;version&quot;] == 1 and old[&quot;gold&quot;] == 30
+assert migrate(new) == new
+print(new)
+</code></pre><p>執行正常案例後，測試者再用四個不同輸入挑戰：金幣零枚、金幣缺欄、同時有新版和舊版錢包、來自未來的版本三。零枚要正確留下零，而缺欄應報錯；若兩個錢包同時存在，也應報錯，而不能擅自看哪一個金額較大就取那份。遇到版本三，畫面可以說「請換回支援版本三的遊戲」，但不要在退出時又用預設存檔蓋回原本的版本。這些都是針對此練習資料的預期行為，不是對任意一款遊戲存檔的判斷。</p>
+<h2>判讀：轉換完成後，還有落盤這一關</h2>
+<p>在真正遊戲裡，先把原始內容複製到備份，再將轉換後的文字寫到同一個磁碟目錄中的暫存檔；關閉暫存檔後，先用同一個驗證器讀一次，成功才替換新路徑。取代檔名可以避免普通中斷留下半段 JSON 給讀取者，但斷電後資料是否已經穩固寫入是另一回事。若遊戲會在不同視窗同時開啟同一存檔，還要防兩份程式互相覆寫。本文故意保留原檔並輸出新檔，比第一次啟動時原地覆寫更好排查。</p>
+<p>新檔完整也不代表所有玩家都應該改用它。一個模組作者可以先拿幾種測試資料各跑一次：剛創角、已完成一場、有未知模組欄位，分別記下升級前後金幣、名稱和背包欄位。若測試只用新帳號，未來發生金幣消失時，你沒有任何證據能排除舊資料沒被讀到。相反地，若你刻意保留一份金幣三十和道具兩件的樣本，可直接在每次改版比較轉換結果，不必人工開遊戲找同一個人物。</p>
+<p>另想一個日後會遇到的局面：玩家想把模組降回舊版，但新版已開始使用銀幣。不能只把金幣移回去就說可以降版，因為舊版本完全沒有容納銀幣的位置。備份是可以回到升級前那個時間點，不是把已經累積的新進度完整譯回舊格式。設定畫面最好把兩件事直接寫清楚，避免玩家以為備份會連同後續遊玩進度一起帶過去。若確實要提供雙向轉換，必須為無法對應的資料設計去向，先示範一份有銀幣的案例再決定是否開放。</p>
+<h2>版本多於兩種時，不要一次猜過去</h2>
+<p>到了版本四，團隊容易把一版到四版的每種組合各寫一個函式。版本越多，測試題目就越多，而且遇到以前不存在的欄位很容易寫出兩套不一樣的預設。可以改成只保存鄰接版本的轉換：一先變二，二先變三，再到四。每個步驟只解決當時引入的差異。正式跑起來時，確認每個轉換都把自己的輸入版本提升到約定的輸出版本；不然迴圈可能一直讀同一份版本號，或把尚未填好的資料送去下一階段。</p>
+<p>鏈式搬遷並不表示要把每一份中繼存檔寫回磁碟。比較好管理的方式是在記憶體完成整條轉換，最後驗證通過才把新檔交給遊戲。若步驟二到三發現某個物品欄不合法，應指出當時是哪個規則擋住，讓使用者保留舊作業；只顯示「升級失敗」，在三四個歷史版本都能進來時很難定位。若資料太大，確實需要在磁碟建立中繼檔，便使用明確的暫存路徑和清除政策，避免遊戲下次啟動把該檔誤認為已完成資料。</p>
+<p>回歸測試可以用一張表追每個歷史輸入版本，但每版不用複製大量欄位。保留一份最小成功資料和兩三種曾經出問題的樣本，例如資產缺欄、同時有兩個錢包、名稱有繁中。每新增一個版本，就補入一份新格式正常資料，並重新跑原有版本的樣本。這能區分新版本自身寫入的問題與舊版轉換走錯路的問題。隊友接手時，測試檔名也可以寫成某版本的某種狀態，避免全叫 <code>save_old</code>，事後不知道是誰留下來的哪一個案子。</p>
+<h2>結論</h2>
+<p>好的存檔搬遷會讓資料小心地走到新版本，並能交代原本留在哪裡、不認得的版本如何處理，以及每一個值該與誰比較。檔案仍然可以打開只是起點；資產沒有少、其他欄位沒被亂改、同一份檔案重讀不再變動，才是這篇練習真正要抓住的結果。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/copy.html">Python 文件：copy 模組</a></li>
+<li><a href="https://docs.python.org/3/library/os.html#os.replace">Python 文件：os.replace</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-load-order/"><small>上一篇</small>兩個 Mod 都改同一件裝備，誰說了算？</a><a href="/series/mod-overlay-official/"><small>下一篇</small>做個資源 HUD，不用去碰遊戲記憶體</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

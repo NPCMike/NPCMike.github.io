@@ -4,5 +4,52 @@
 <meta property="og:title" content="SHA-256 是指紋，不是良民證"><meta property="og:description" content="用檔案雜湊確認同一份位元組，別拿來替行為下判斷。"><meta property="og:url" content="https://npcmike.com/series/sha256-is-identity-not-verdict/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 04 / 20 · 短讀</span></p><h1>SHA-256 是指紋，不是良民證</h1><p class="summary">用檔案雜湊確認同一份位元組，別拿來替行為下判斷。</p><p>想像宣傳單上的檔名是「校園報到.pdf」。檔名可隨時改，但同一份位元組的 SHA-256 不會因為重新命名就變。反過來，只改一個標點，也是另一份指紋。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>同內容 + 改檔名 → 相同雜湊
-同檔名 + 改內容 → 不同雜湊</code></pre></figure><p>篩選同一個樣本時使用雜湊很有用，核對某個版本是否曾出現在端點也適合。但雜湊沒命中，不等於程式無害。紀錄雜湊時也應寫清楚對象是原始壓縮檔，還是壓縮檔內某一份文件。</p><p>延伸閱讀：<a href="https://csrc.nist.gov/pubs/sp/800/61/r3/final">NIST 事件應變指引</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/quarantine-or-delete/"><small>上一篇</small>隔離、刪除和拔網路，不是三個版本的同一件事</a><a href="/series/signature-three-questions/"><small>下一篇</small>簽章有效，為什麼還不能直接放心？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 04 / 20 · 短讀</span></p><h1>SHA-256 是指紋，不是良民證</h1><p class="summary">用檔案雜湊確認同一份位元組，別拿來替行為下判斷。</p><h2>摘要</h2>
+<p>把一個檔案的 SHA-256 貼到平台，得到「沒看過」這個回覆，不能直接等於「沒有問題」。雜湊處理的是位元內容。它很適合檢查兩份資料在收集和交接時是否一致，但不能回答程式會做什麼，也不能自行辨識檔案發布者。本文用四個短到能手寫的檔案測量雜湊變化，再把結果放回事件應變情境。練習完成後應能分開回答內容身分、證據來源與安全性三種問題。</p>
+<h2>研究問題</h2>
+<p>兩份在文字編輯器看起來一模一樣的工作紀錄，為什麼可能得到不同的雜湊？反過來，如果一個檔案和廠商提供的發布指紋相同，我究竟知道了哪些事？第一題要處理編碼、換行和資料轉存；第二題還需要談信任鏈。這裡不做不同演算法的抗碰撞效能比較，也不以危險樣本或私有資料測試公開服務。</p>
+<h2>背景：位元與畫面不是一回事</h2>
+<p>雜湊函式把輸入資料轉成固定長度的結果。對 SHA-256 而言，結果是二百五十六個位元，通常顯示成六十四個十六進位字元。文字編輯器會依解碼規則顯示資料，也可能把檔尾換行和字節順序標記隱藏，所以畫面相同不代表輸入位元相同。字母大小寫的比較也要分清楚是資料，還是輸出表示法；結果中的十六進位大寫與小寫是相同的數值表示，輸入檔案裡的大小寫卻可以是不同位元。</p>
+<p>對一般交接流程，兩份檔案的 SHA-256 相同，是它們內容相同的極強佐證，但仍要保存「用哪一個演算法」「對哪一份實際資料算」「由誰在何時取得」等事項。這個摘要本身不能讓你反推出原檔，也不會隨結果附上來源。就算有人把指紋和檔案一起交給你，你只核對這兩份東西相符，沒有因此獨立驗證原作者。比較值得信任的做法是從受信的發布來源，或有驗證程序的發布清單取得期待值，再對你拿到的檔案現算一次。</p>
+<h2>方法：只差一個換行，也是不同檔案</h2>
+<p>以下程式只用 Python 標準函式庫。它在目前資料夾建立四個教學檔，若檔名已經存在就拒絕覆寫；建議先進一個新的空資料夾執行。使用二進位寫法是為了讓每台電腦得到一致的輸入，不讓文字模式在某些平台幫你處理換行。印出位元組長度與雜湊後，把其中兩份用平常的文字編輯器開啟，看看畫面是否告訴你檔案有幾個位元組。</p>
+<pre tabindex="0"><code>from pathlib import Path
+import hashlib
+
+items = {
+    &quot;plain-demo.txt&quot;: b&quot;abc&quot;,
+    &quot;lf-demo.txt&quot;: b&quot;abc\n&quot;,
+    &quot;crlf-demo.txt&quot;: b&quot;abc\r\n&quot;,
+    &quot;bom-demo.txt&quot;: b&quot;\xef\xbb\xbfabc&quot;,
+}
+for filename, content in items.items():
+    path = Path(filename)
+    with path.open(&quot;xb&quot;) as fp:
+        fp.write(content)
+    actual = path.read_bytes()
+    print(filename, len(actual), hashlib.sha256(actual).hexdigest())
+</code></pre><figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>畫面          實際位元組                      檔案長度
+abc           61 62 63                         3
+abc           61 62 63 0a                      4
+abc           61 62 63 0d 0a                   5
+abc           ef bb bf 61 62 63                6
+                    └─ 同樣顯示，不同輸入 ─┘
+</code></pre></figure>
+<p>我在 Python 上以這四段位元組呼叫標準函式庫驗算，四份摘要前八碼依序是「ba7816bf」「edeaaff3」「552bab68」「1c28dc3f」。這些短前綴只適合給讀者核對本篇測試，不要只用前八碼比對真實的證據。使用文字編輯器另存一份檔案，再跑一次雜湊，可能會看到原始摘要改變。另存行為依編輯器而異；這個觀察的目標不是保證改變，而是精確指出究竟是哪些位元改了。你可以回頭以十六進位檢視讀檔，而不是描述成「編輯器把我的文字弄壞」。</p>
+<h2>判讀：結果相同，仍有三個後續問題</h2>
+<p>第一個問題是「我測的是哪一層？」壓縮檔和解壓出來的檔案不是同一物件，摘要不同是正常的。使用者上傳了郵件附件，調查者另存網頁的預覽結果，兩者也不應拿來作為同一件證據的前後核對。給交班者的欄位必須寫清楚檔案層級、資料來源、時間與使用的工具，不能只有欄名「雜湊」和一串數字。</p>
+<p>第二個問題是「平台說沒看過，是查了什麼？」可能是這個確切值不在平台所使用的資料集合，也可能是查詢權限、遮蔽或索引範圍造成。這和「有一個會檢查程式行為的流程跑過，沒有發現異常」是不同陳述。成熟的記錄不會把兩者寫成一樣的「無病毒」。如果同一專案重新編譯，檔案內容可能隨工具版本和製作設定改變。有不同摘要不代表來源一定不可信，也不表示原本的事件規則該被關掉。你需要檢查版本、來源及程式行為，是另外一條證據鏈。</p>
+<p>第三個問題是「發布值在哪裡得到？」如果同一個來路不明的下載站同時提供可執行檔及一個摘要，即使兩者相符，也沒有降低那個站同時替換兩份東西的風險。簽章驗證、可信來源、獨立公布的摘要對證據鏈有不同作用。對內部案件，雜湊資料也不要一律送到外部服務；它可能透露公司正在調查哪個資料物件。即便不傳原檔，也先問是否允許外部查詢，以及哪些操作會把資料留在第三方系統。</p>
+<h2>再做一個對照：保真和改格式並行</h2>
+<p>用檔案系統的複製指令另存原件，不要從文字編輯器裡全選再貼上。前者在一般情況保留位元內容，後者可能會重新編碼，還常常丟掉檔尾的換行。如果把兩份複製品交給同學，只說「都是同一份」，請他先拿你給的完整摘要對照，然後告訴你哪一份適合當驗證副本。檔案的修改時間或名稱可能不同；時戳和檔名不在這次雜湊輸入裡，應另外保存。這一步的答案要看實際讀到的位元，不能從你按的介面選項直接推斷結果。</p>
+<h2>再核對一次工具設定</h2>
+<p>同樣的輸入也應由兩個程式算出一樣的 SHA-256。若一個工具顯示六十四個字元、另一個只顯示較短結果，先確認兩邊的演算法。有些命令預設的摘要不一樣，也有介面把長字串折疊。只拿前幾個字元比較，會提高不同物件被誤當成相同的機會。平常可以先用三個位元組的測試檔驗證工具設定，再跑真正的交接副本。</p>
+<h2>常見錯誤與自我驗收</h2>
+<p>把副本分為「原始證據」和「可分析副本」。你若需要把工作記錄轉成另一種編碼、只保留選取欄位，或用工具打包，加工後就應另算雜湊，原檔則維持原狀。這樣做不只是方便審核，也能幫你避開一種實務誤會：從資料平台下載兩次報表，第二份多了一個欄位，結果自然不同，不代表有人動過底層事件。最後替本篇四份資料造一張小型交接表，讓下一個人不用看任何截圖就能回答三件事：檔案在哪裡、應有幾個位元組、完整摘要是什麼。能用那張表重算對上，比背下雜湊長度更有用。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://csrc.nist.gov/pubs/fips/180-4/upd1/final">NIST FIPS 180-4：Secure Hash Standard</a></li>
+<li><a href="https://docs.python.org/3/library/hashlib.html">Python：hashlib 標準函式庫</a></li>
+<li><a href="https://csrc.nist.gov/pubs/sp/800/86/final">NIST SP 800-86：將鑑識技術整合至事件應變</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/quarantine-or-delete/"><small>上一篇</small>隔離、刪除和拔網路，不是三個版本的同一件事</a><a href="/series/signature-three-questions/"><small>下一篇</small>簽章有效，為什麼還不能直接放心？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

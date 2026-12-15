@@ -4,4 +4,51 @@
 <meta property="og:title" content="匯入器的預覽頁，比再加一個確認框更實用"><meta property="og:description" content="顯示會新增、略過、衝突的筆數，讓人先理解後果。"><meta property="og:url" content="https://npcmike.com/series/import-preview-dry-run/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 18 / 20 · 短讀</span></p><h1>匯入器的預覽頁，比再加一個確認框更實用</h1><p class="summary">顯示會新增、略過、衝突的筆數，讓人先理解後果。</p><p>把模擬戰隊進度匯入自己的儀表板。一筆題目名稱改了、兩筆是新資料、另一筆 ID 重複。問「確定匯入？」之前，先讓讀者知道到底在確認什麼。</p><p>預覽只計算計畫、不寫入。使用者確認時，在交易中再次核對資料版本；如果有人剛更新同一題，退回重算，不悄悄蓋掉。UI 用分類清單列出與原本不同的地方。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>解析 → 預覽新增／略過／衝突 → 確認 → 檢查版本再寫入</code></pre></figure><p>給匯入器寫兩個測試：重複匯入不製造副本，預覽後有新改動要提示重新確認。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/two-windows-architecture/"><small>上一篇</small>決定先讀哪個程序：從畫出你的軟體邊界開始</a><a href="/series/measurement-tail/"><small>下一篇</small>平均值沒變，為什麼有人覺得更新變慢？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 18 / 20 · 短讀</span></p><h1>匯入器的預覽頁，比再加一個確認框更實用</h1><p class="summary">顯示會新增、略過、衝突的筆數，讓人先理解後果。</p><h2>摘要</h2>
+<p>有人把二十筆測試聯絡人導入共享名單，發現系統覆蓋了同名資料。他不是按錯確認，而是確認框完全沒寫哪一筆會被改。本篇用三筆現況與四筆待匯資料，做一個不寫入的預覽。讀者會把每列解釋成新增、修改、不變或退回，再判斷只看總數有什麼盲點。最後做第二輪：模擬別人在你檢查預覽之後先完成編輯，從而知道為什麼預覽正確，也不能當作現況永遠不會變的證明。</p>
+<h2>問題：確認的是意願，還是實際改動？</h2>
+<p>一般的確認框只問「確定要繼續嗎」。當讀者沒有證據知道繼續下去會怎樣時，這個動作只是在替意願蓋章，不能替結果背書。比較有用的介面會先說這次預計新增多少、覆蓋哪些、略過哪些、哪幾行沒讀懂，再讓使用者知道下一步是回源檔修正，還是可以提交。這也提供維護者一份可查的清單：哪一列根據什麼規則，影響哪筆原資料。出問題時比較容易找到規則，而不是把責任丟回對方為什麼有點確認。</p>
+<p>這篇用辦公室可讀的例子：現有清單有三種便條，身分以代號決定，不以顯示名稱決定。因為人可以改名稱，兩個物件也可能恰好同名。預覽要看四種明確情形：新代號出現、原代號的新名字不同、原代號資訊沒變，以及空白名字而無法接受。至於沒有出現在這一份輸入的現有項目，本次規格不把它當成刪除。這一句應該貼在操作頁，因為另一個名為「同步」的功能可能真的以缺少作為刪除的訊號。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>待匯資料 → 欄位核對 → 用代號查現況 → 寫出預計變更
+                   預覽到此結束，不寫名單
+                                   ↓
+                     使用者檢查後，另行提交
+</code></pre></figure>
+<h2>方法：先印出想做什麼</h2>
+<p>用 Python 3 執行以下片段。先印現況，再印變更清單，最後再印一次現況：兩份現況理應一樣。這裡用字典是為了讓讀者能在紙上跟著找代號，實際可用其他儲存方式，只要同一項目的識別規則前後一致。編號從第一筆資料算起，實務若要回原始 CSV 修改，可以另外記實際檔案行數，以免標題列或空白列造成位置不同。</p>
+<pre tabindex="0"><code>current = {&quot;A&quot;: &quot;藍&quot;, &quot;B&quot;: &quot;綠&quot;, &quot;C&quot;: &quot;黃&quot;}
+incoming = [(&quot;D&quot;, &quot;白&quot;), (&quot;A&quot;, &quot;深藍&quot;), (&quot;B&quot;, &quot;綠&quot;), (&quot;E&quot;, &quot;&quot;)]
+
+def preview(snapshot, rows):
+    options = []
+    for line, (key, name) in enumerate(rows, 1):
+        if not name.strip():
+            options.append((line, key, &quot;退回&quot;, None, name))
+        elif key not in snapshot:
+            options.append((line, key, &quot;新增&quot;, None, name))
+        elif snapshot[key] != name:
+            options.append((line, key, &quot;修改&quot;, snapshot[key], name))
+        else:
+            options.append((line, key, &quot;不變&quot;, name, name))
+    return options
+
+print(dict(current))
+for row in preview(current, incoming):
+    print(row)
+print(dict(current))
+</code></pre><h2>結果與判讀</h2>
+<p>預期會看到新增白、修改藍為深藍、略過綠的同值，以及因為名稱空白退回一筆。開始與結束的三筆項目相同，說明預覽本輪沒有作實際改動。原來的黃色便條也仍在，因為本例清楚說本批未提供的項目不視為刪除。若產品要另支援取代整份名單，就應用不同的操作名稱、顯示會刪的項目，並用足夠清楚的資料案例讓團隊知道它與本篇的匯入做法不同。</p>
+<p>使用者第一眼多半看總數，但真正能攔下意外的是修改清單的前後值。假使工具只給一個「修改一筆」，不知道那一筆是文字去空白還是代號對錯人。至少在高影響力的變更列出原值與新值；若上千筆同時變更，可提供分頁與一份可以另存的摘要，不必把所有內容擠進同一畫面。改錯的人常需要回 Excel 找哪一列，在預覽留行號和退回原因比用紅色驚嘆號更有效。不該要求他們能讀開發工具才知道空白名稱是哪份資料。</p>
+<h2>第二輪：預覽之後另一個人先改了</h2>
+<p>用同一個小例子做一個反事實：先呼叫預覽並把結果留在紙上，接著模擬別人把代號甲的名稱「藍」改成「亮藍」。這時若直接將你紙上的變更一路套下去，會把人家剛剛的新值蓋成深藍。再呼叫一次預覽就能看見原值已不同。這一步不是要讓人按兩次確認，而是要求提交時可以核對「你最後看過的版本是不是目前版本」。常見方法是在資料更新時比對預覽依賴的修訂識別，一旦不同先回傳衝突，請使用者重新看變更。</p>
+<p>注意這個核對應和實際寫入交給同一個能守住一致性的流程。若記完版本後先放開，再隔很久才寫入，中間仍有可能有人改。如果採用資料庫，通常可以選同一次交易或資料庫本身提供的條件更新方式，失敗時再回報哪筆需要重新確認。不是每一套匯入都一定全批退回；有些系統接受其餘無衝突的資料，但那就要在界面說清哪些真的改了、哪些沒動。這一題最怕的是畫面寫成功，實際上只有部分做成，最後沒人知道哪筆要重新處理。</p>
+<h2>下一次規格討論用得上的檢核</h2>
+<p>試在輸入新增兩列相同代號、不同名稱的資料，問同事兩次顯示的修改是都應採用，還是最後一筆優先。若沒人能回答，先拒收那個重複識別並指出兩個行號，比靜悄悄選最後一筆更健康。本篇的簡化程式特意不放重複代號，因為要先看四種基本分類。練習完把重複代號加成下一個測試，比在第一版塞進好幾十個條件更能讓讀者看清行為變化。這時也能清楚告訴負責介面的人：空白欄位可修一列，重複代號則要同時查看兩列，錯誤操作並不相同。</p>
+<p>如果只有時間改善一個地方，我會把提交結果和預覽結果分成兩種清單：預覽說預計怎麼改，提交後另查一次真實改動。讓同事試著用人工更改資料的方式穿插兩次流程，回頭看兩份清單是否有據可查。當同事能從自己的範例查出黃色沒有被刪、甲的亮藍不能被默默蓋掉，你就有兩個可驗收的行為，不只是「新增一個會問確定嗎的按鈕」。如果之後維護者要調整排序、顏色或文字，這兩個行為也不必跟著重做。</p>
+<p>一項常被漏掉的測試，是預覽中離開再回來。若使用者按上一頁要修正一列，畫面應說明此次未寫入任何資料，並在再次選檔後以新內容計算，不應默默沿用舊清單。修回一筆本來退回的資料時，可以在摘要標出先前退回一、目前退回零，但不要把這個計數當成最終提交成功。交付給測試人員時我會同時附上原先待匯四列、修正後四列，以及彼此不同的位置，讓對方不用背整套流程就知道什麼時候應該看到哪一種變化。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/stdtypes.html#mapping-types-dict">Python：映射與字典</a></li>
+<li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL：交易隔離</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/two-windows-architecture/"><small>上一篇</small>決定先讀哪個程序：從畫出你的軟體邊界開始</a><a href="/series/measurement-tail/"><small>下一篇</small>平均值沒變，為什麼有人覺得更新變慢？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

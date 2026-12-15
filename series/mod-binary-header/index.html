@@ -4,4 +4,61 @@
 <meta property="og:title" content="自製遊戲的二進位存檔，第一格先放什麼？"><meta property="og:description" content="用可辨識檔頭和長度欄位避免誤讀。"><meta property="og:url" content="https://npcmike.com/series/mod-binary-header/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 14 / 20 · 短讀</span></p><h1>自製遊戲的二進位存檔，第一格先放什麼？</h1><p class="summary">用可辨識檔頭和長度欄位避免誤讀。</p><p>設計小型玩具格式可以從固定識別碼 NPCS 開始，接著寫明版本、負載長度，再放實際資料。讀入時先檢查檔頭長度、上限和版本，再決定如何解釋後面內容。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>[NPCS 4B][version 1B][length 4B][payload N bytes]</code></pre></figure><p>用三個檔案驗收：正常的存檔、少最後一個位元組的副本、版本號比讀取器新的副本。後兩個應該回清楚的錯誤，而不是猜著把剩下的資料補成有效記錄。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-color-theme/"><small>上一篇</small>不靠顏色，也要看得出狀態</a><a href="/series/mod-import-preview/"><small>下一篇</small>匯入素材前先給預覽，比復原還便宜</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 14 / 20 · 短讀</span></p><h1>自製遊戲的二進位存檔，第一格先放什麼？</h1><p class="summary">用可辨識檔頭和長度欄位避免誤讀。</p><h2>摘要</h2>
+<p>一個自製的小遊戲用二進位存檔保存玩家在地圖走了幾步、背包有多少枚金幣。第一版只把兩個數字丟進檔案，另一台電腦讀起來不知道那是幾個位元組、哪個欄位先讀。本文從零定義八個位元組的檔頭與接下來的資料，做一組正常、舊版和截斷案例，檢查錯誤的檔案如何在改寫進度前就被擋下。</p>
+<h2>問題：看見幾個數字，不代表拿到同一份資料</h2>
+<p>若一個程式用本機語言的記憶體結構直接落盤，另一個程式可能使用不同大小、對齊規則或位元組次序。即使今天只有一款 Windows 遊戲，後來仍有機會寫一個工具在手機或網頁預覽存檔。預覽器看到十六進位內容，必須有一個文件說明例如「這兩格總是一個小端序無號整數」，而不是靠某一台電腦剛好用同樣規則。先定資料格式，不必讓其他工具猜你的編譯器今天怎麼排列欄位。</p>
+<p>文件也要說明這是什麼檔。遊戲如果收到玩家選錯的文字檔，第一步應回報檔案類型不符，而非讀到的數值太大。這就是常見的檔頭標記，但拿它認得出自己人不等於驗證來源或授權。別人知道規格也能寫出相同標記；要驗發行者或完整性，需另外設計驗證方式。本文只討論自有玩具存檔的格式辨識和資料一致性。</p>
+<h2>資料佈局：把識別、版本和資料長度寫在前面</h2>
+<p>簡單設計選用四個位元組標記 <code>DOCK</code>，接一個兩位元組版本，然後兩位元組內容長度。內文八個位元組，由兩個無號的三十二位元整數構成。它們各自代表遊戲已走步數和金幣數。為了可獨立寫解析器，明定兩位元組和四位元組數字都用小端序，不依賴電腦本身的次序。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>偏移 0..3：DOCK
+偏移 4..5：版本（2）
+偏移 6..7：內文長度（8）
+偏移 8..11：步數
+偏移 12..15：金幣
+</code></pre></figure>
+<p>若之後版本要加玩家名稱，只在版本三文件加欄位，不能默默在版本二後面加八個位元組當附帶內容。舊工具看見陌生版本可以明確報錯，不會把新增欄位當成金幣。另一方面，若要讓新工具兼容舊版，可以為每版留一個清楚的閱讀分支，再轉成工具內部的同一種文字或 JSON 形態。</p>
+<h2>實作：解析與遊戲資料更新分兩段</h2>
+<p>把以下程式存成 <code>toy_save.py</code>。它只操作我們在下方建立的位元組，沒有接觸其他檔案：先拆固定檔頭，確認標記和版本，再核對內容長度與實際剩餘長度，最後才讀出遊戲數值。標準函式庫的 <code>&lt;</code> 讓兩個平台遵守相同的次序，不帶本機對齊規則。</p>
+<pre tabindex="0"><code>from struct import Struct
+HEADER = Struct(&quot;&lt;4sHH&quot;)
+BODY = Struct(&quot;&lt;II&quot;)
+
+def decode(raw):
+    if len(raw) &lt; HEADER.size:
+        raise ValueError(&quot;header incomplete&quot;)
+    ident, version, size = HEADER.unpack_from(raw)
+    if ident != b&quot;DOCK&quot;:
+        raise ValueError(&quot;unknown save type&quot;)
+    if version != 2:
+        raise ValueError(&quot;unsupported save version&quot;)
+    if size != BODY.size or len(raw) != HEADER.size + size:
+        raise ValueError(&quot;unexpected payload length&quot;)
+    steps, coins = BODY.unpack_from(raw, HEADER.size)
+    return steps, coins
+
+raw = HEADER.pack(b&quot;DOCK&quot;, 2, 8) + BODY.pack(321, 400)
+assert decode(raw) == (321, 400)
+print(raw.hex(&quot; &quot;))
+for name, bad in [(&quot;short&quot;, raw[:-1]), (&quot;different magic&quot;, b&quot;GAME&quot; + raw[4:]),
+                  (&quot;wrong version&quot;, HEADER.pack(b&quot;DOCK&quot;, 1, 8) + raw[8:])]:
+    try:
+        decode(bad)
+    except ValueError as e:
+        print(name, e)
+    else:
+        raise AssertionError(name)
+</code></pre><p>執行後，金幣四百的十六進位數值會以低位元組擺在前面，頭部標記仍照四個 ASCII 字元排列。先看同一份資料的布局是否符合圖，如果工具一開始就把 <code>DOCK</code> 的順序顛倒，不是顯示器設定不同，而是你把字串標記誤當成無號數字閱讀。再看壞資料：最後缺一個位元組應報長度錯誤；標記不同應報檔案類型；版本一則提示不支援。這三條回報能讓畫面清楚告知玩家是選錯檔、檔案未完成，還是遊戲版本看到另一種格式。</p>
+<h2>判讀：解析正確只是資料的第一道門</h2>
+<p>兩個欄位都能成功讀成數字，也可能超出遊戲規則。例如三十枚金幣合理，一個最大整數就算合法的位元表示，也可能遠遠超出作品上限。要在程式拿資料更新遊戲前再確認這種規則。若只拿檔案解析器的成功當成進度合法，未來程式新增的數值欄位就可能讓介面出現無法負擔的資料量或更新失敗。這裡不推定發生這些狀況的原因；只要求讀入時做格式核對，讀完後再拿對照表檢查狀態。</p>
+<p>若作品想留存這份資料幾年，最好把各版本已知正確的位元組樣本放進測試資料。維護者改寫解析器或換語言時，不要只拿新程式自己寫的資料再自己讀，因為寫錯與讀錯可能剛好成對抵銷。用寫規格當時固定下來的金幣三十、步數五十二之類的獨立樣本，可直接核對新程式的結果。也應留一筆不完整檔頭和一筆長度不符的案例，確認程式禁止覆寫原檔。這些測試檔不需要來自真正的玩家，可以在測試工具中按文件用單獨的位元順序建立，建立後記在檔案名裡。</p>
+<p>更複雜的遊戲會想要分段、壓縮或附帶雜湊。即使這樣，開頭的最小格式也別藏得太深。先知道用了哪個版本和哪種封裝，後續才有條件打開資料。資料大小若超過設計預期，讀取器應先拒絕，避免一遇到問題就把整份檔案塞進記憶體。若使用雜湊，它能告訴你某份資料和參考值是否一致，不能單獨告訴你檔案由誰製作，也不能證明所有欄位都符合遊戲規則。把每一層驗證回答的問題寫清楚，便不會拿一個綠色勾勾替所有事情背書。</p>
+<p>錯誤訊息也需要自己跑過一遍。假設產品擬把「檔頭不完整」顯示成「存檔過舊」，兩個敘述會造成完全不同的處置。玩家遇到前者可能要找備份，後者則可能去裝舊版程式，浪費一次操作。讓測試檔名稱對應錯誤畫面的工作事項，例如「截斷：請使用上一版備份」、「未來版本：請用新版遊戲」，做一次資深和新手都能看的檢查。也不要在設定畫面同時彈三條同義的警告；第一次拒絕讀取後，後續步驟應停住。不妨再拿一份原本合法的小型資料，在尾端多加一格，確認此版本明定不接受尾部資料，並且不因為前半段能正常解碼而悄悄當成功。若產品哪天有意允許擴充段，規格要先定義如何跳過沒看過的欄位，而不是只把這條測試刪掉。</p>
+<h2>結論</h2>
+<p>第一個檔案格式不必很大，只需要讓自己和下一位維護者看得懂：先辨識檔案，再讀版本和資料長度，最後按規則取內容。把失敗的步驟回報出來，保留原始資料而不要自行改寫，哪天遊戲換版本或換工具也比較知道要從哪裡修。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/struct.html">Python 文件：struct 格式與位元組順序</a></li>
+<li><a href="https://docs.python.org/3/library/stdtypes.html#int.to_bytes">Python 文件：整數與 bytes</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-color-theme/"><small>上一篇</small>不靠顏色，也要看得出狀態</a><a href="/series/mod-import-preview/"><small>下一篇</small>匯入素材前先給預覽，比復原還便宜</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

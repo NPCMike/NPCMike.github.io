@@ -4,7 +4,58 @@
 <meta property="og:title" content="幀率不同，為什麼同一段跳躍會走樣？"><meta property="og:description" content="對照畫面更新、模擬 tick 與操作取樣。"><meta property="og:url" content="https://npcmike.com/series/mod-fixed-timestep/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 10 / 20 · 短讀</span></p><h1>幀率不同，為什麼同一段跳躍會走樣？</h1><p class="summary">對照畫面更新、模擬 tick 與操作取樣。</p><p>顯示器一秒可以刷 60 或 144 次，但你的玩具平台遊戲每次物理更新應使用明確的時間步長。直接在每個畫面幀把角色向右移 2 格，幀率越高的機器就會跑越快。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>輸入
-  ↓ 固定模擬 tick
-  ↓ 位置 A／B
-  ↓ 各幀插值顯示</code></pre></figure><p>畫面可以在最近兩個模擬位置之間插值，看起來比較平順。驗收很簡單：給角色同樣長度的右鍵輸入，在 30、60、144 FPS 模式比較模擬端的落點，不要拿插值中的畫面像素當答案。</p><p><a href="https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/physics_interpolation_introduction.html">官方延伸閱讀</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-replay-events/"><small>上一篇</small>重播是影片，還是一串指令？</a><a href="/series/mod-utf8-localization/"><small>下一篇</small>把文字換成繁中後，為什麼會出現方框？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 10 / 20 · 短讀</span></p><h1>幀率不同，為什麼同一段跳躍會走樣？</h1><p class="summary">對照畫面更新、模擬 tick 與操作取樣。</p><h2>摘要</h2>
+<p>自製平台遊戲的角色在某台電腦能過第一關，換一台跑得比較慢的就永遠跳不上去。不必先怪鍵盤，先查角色的位置運算是不是每畫一幀就移動一次。本文以整數位置建一段小型跳躍，對照不同的畫面更新序列，並把物理、輸入與呈現三件事分開，方便讀者對自己的專案做同樣的核對。</p>
+<h2>問題：一秒經過幾步？</h2>
+<p>如果每多畫一幀就執行一次位置運算，能畫一百二十幀的電腦在一秒裡做的事情，比只能畫六十幀的多一倍。若角色平移是每步加一，它會同樣速度跳完整段運動，但現實時間早一倍結束，仍違反遊戲規則。若同時混入另一個每秒更新的冷卻計時器，甚至可能讓某台電腦同一秒多踩幾塊平台，產生遊戲內容根本不一樣的結果。比較前要先確定你想量的是遊戲場景內的時間、幾個模擬步，還是實際鐘錶經過多久，不能把三種敘述混為一談。</p>
+<p>這裡把畫面時刻提供的時間先累積起來，每滿十六毫秒就補算一個固定物理步。所以有些畫面先畫出相同位置，暫時不需要執行新的物理判斷；另外一些畫面之前經過較長時間，則先補兩步再畫。遊戲輸入不是「畫面第幾幀」發出的套件，而是在明確一個模擬步生效的意圖。只要沒有丟掉應做的步數，兩台機器走過同樣多的時間與輸入，才有條件對照狀態。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>畫面回呼提供經過時間 → 累加器 → 執行零到多個物理步
+                                      ↓
+  顯示層可以晚一點畫圖 ← 位置、速度、碰撞都照物理步保存
+</code></pre></figure>
+<h2>實作：相同時長，不同的畫面呼叫次序</h2>
+<p>把這段 Python 保存成 <code>toy_jump.py</code> 並執行。位置使用格、速度使用每步的格數，沒有讓浮點誤差或引擎設定干擾這個練習。兩組畫面時間分別為四十次八毫秒和十次三十二毫秒，總共都是三百二十毫秒。第三組刻意加入不平滑的呼叫，讓實驗涵蓋卡頓。</p>
+<pre tabindex="0"><code>STEP_MS = 16
+
+def play(frames, fixed):
+    y, speed, debt = 0, 9, 0
+    trace = []
+    for elapsed in frames:
+        debt += elapsed
+        count = debt // STEP_MS if fixed else 1
+        if fixed:
+            debt %= STEP_MS
+        for _ in range(count):
+            y = max(0, y + speed)
+            speed -= 1
+            if y == 0:
+                speed = 0
+            trace.append(y)
+    return trace
+
+fast = [8] * 40
+slow = [32] * 10
+stutter = [90, 3, 9, 218]
+a = play(fast, True)
+assert a == play(slow, True) == play(stutter, True)
+assert len(play(fast, False)) == 40
+assert len(play(slow, False)) == 10
+print(&quot;steps&quot;, len(a), &quot;peak&quot;, max(a), &quot;landed&quot;, a.index(0))
+</code></pre><p>量測值多看三項：總計執行幾步、最高位置、首次回到地面是哪一步。在較快的畫面序列關掉固定步後，雖多做很多步，最高位置可能仍然一樣，因為動作本身在前幾步已經完成；差別是那個高點在現實時間早很多出現。換到較慢的序列，三百二十毫秒用光時角色甚至還在空中。這也解釋了為什麼只有一張畫面截圖不能可靠描述這種差異：截圖沒告訴你畫了多久、物理算到哪裡，也沒帶出速度。</p>
+<h2>操作延遲：讓物理步看到該看的按鈕</h2>
+<p>上述練習讓角色一開始就處於跳躍，不會碰到「這一幀有按下按鈕，但這一幀沒有新的物理步」的情況。正式遊戲若只是物理步每次詢問畫面本幀是否剛按過，輸入可能在下一個物理步前被清除。簡單做法是留下一筆短期起跳意圖，由下一個合適的物理步一次取走。按住按鈕也別一直補發同一個意圖，否則每個物理步都重新給初速度，玩家會直接飛出去。若作品設計為按住可以連續跳，就應該定義重新觸發是在落地時、冷卻完成時，或者其他規則事件，而不是幀率決定。</p>
+<p>測試可以在積滿十六毫秒前先按一次，接著放開，等下一個物理步到來。預期行為是起跳一次，並且進到下一步後不再重送。再測玩家恰好落地前按一下，如果設計有「落地前可以預先按」的容錯，應在落地時起跳；若產品沒有打算提供，則應按規則丟棄意圖。兩種設計沒有哪種天然正確，重要的是測試文檔寫清楚。否則埋怨某組玩家好像比較容易起跳，問題可能只是控制規則從未定義完整。</p>
+<h2>顯示的平滑與物理的穩定要各自管</h2>
+<p>當物理步比畫面回呼慢，有人會看見平移一下停一下。畫面可以在兩個物理位置之間取一個中間值，讓顯示順一點，卻不要把這個插值寫回角色的真正狀態。碰撞和分數仍讀已完成的物理位置。假如插值位置剛好看似摸到平台而判定沒踩到，查的是步數、碰撞範圍、速度和畫面表現；把插值後的畫面直接拿來算碰撞，則等於讓不同畫面頻率又開始決定物理。</p>
+<p>另一類差異來自卡頓。一口氣補一百個物理步可能讓下一張畫面更慢，程式追不上現實時間。正式引擎可以選擇最多補幾步，或在視窗失去焦點時把遊戲時間停住。這條政策一旦生效，經過同樣現實時間不再保證算了同樣物理步，是產品主動選擇的取捨。可以在日誌單獨記下這次跳過了多少積欠時間，不要悄悄把資料忽略，後來卻怪公式算不準。把狀態紀錄、畫面次數和補算量拆成三欄，也會讓不同電腦提交問題時更好對照。</p>
+<h2>判讀：改規則可以改數字，不能讓比較失去依據</h2>
+<p>把速度九改成十，最高點比舊版更高不必判錯。但同一版的三組畫面序列依舊應跑出相同狀態。長期保留這三筆 fixture，附上固定步長和依賴的版本；每次調遊戲平衡，就先跑一次固定比較，再開圖形畫面測手感。這種方法也能用在地板滑行和物件跌落。真正提供線索的是首次出現分歧的模擬步，而不是當機之前最後一秒的畫面。</p>
+<p>如果日後在正式引擎發現固定步跑一樣，跳躍卻仍有差，先核對每台機器提供的相同輸入資料，再查使用的場景資產是否同版。讓測試者把起跳步、初速度、落地步和對應平台的資料版本留下，才知道是比較過程拿錯對象，還是程式在哪一層走岔。持續累積這類「同一現象但不同原因」的案例，往後再收到類似回報，不必從調顯示設定開始猜一輪。</p>
+<h2>結論</h2>
+<p>畫面快慢是呈現節奏，並不該改變遊戲世界怎麼動。重新檢查物理步、輸入歸屬和顯示取樣，你會比較容易找到真正的分歧位置。這份練習把其中兩層分別量化；正式測試則應再加實際輸入、碰撞和暫停焦點的情境。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.unity3d.com/Manual/fixed-updates.html">Unity Manual：Fixed updates</a></li>
+<li><a href="https://docs.godotengine.org/en/stable/tutorials/scripting/idle_and_physics_processing.html">Godot 文件：Idle and Physics Processing</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-replay-events/"><small>上一篇</small>重播是影片，還是一串指令？</a><a href="/series/mod-utf8-localization/"><small>下一篇</small>把文字換成繁中後，為什麼會出現方框？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

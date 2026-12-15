@@ -4,4 +4,66 @@
 <meta property="og:title" content="assert 為什麼不該擋外部輸入？"><meta property="og:description" content="內部假設和外部輸入驗證，應該各自用適合的工具。"><meta property="og:url" content="https://npcmike.com/series/assert-not-input-validation/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 19 / 20 · 短讀</span></p><h1>assert 為什麼不該擋外部輸入？</h1><p class="summary">內部假設和外部輸入驗證，應該各自用適合的工具。</p><p>例如設定檔的頁數只能在 1 到 100，超出就回傳對使用者有意義的錯誤。assert 則可以放在已完成驗證之後的程式內部，幫開發者抓到組件間互相矛盾的狀態。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>使用者資料 → 一般檢查與錯誤回覆 → 已驗證狀態 → assert 內部不變量</code></pre></figure><p>有些建置會停用 C 或 C++ 的 assert，因此正式版本仍需驗證外部輸入。也別把需要執行的讀檔、資源配置或函式呼叫偷偷放進 assert 表達式。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/cfg-indirect-calls/"><small>上一篇</small>Control Flow Guard 管的是哪種呼叫？</a><a href="/series/parser-contract-checklist/"><small>下一篇</small>審查二進位解析器：別只問「有沒有檢查長度」</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 19 / 20 · 短讀</span></p><h1>assert 為什麼不該擋外部輸入？</h1><p class="summary">內部假設和外部輸入驗證，應該各自用適合的工具。</p><h2>摘要</h2>
+<p>有個表單在開發版能拒絕「負的箱數」，出貨之後卻不再拒絕。工程師以為先前測試過了，真正沒被核對的是檢查是否在不同的建置組態依然存在。assert 常用來表達程式內部預期必須成立的條件，不同建置設定可以讓它不參與執行。本文使用一份不連線的數字訂單練習，讓拒絕無效資料的分支成為正常程式邏輯，再將結果與開啟或移除斷言的兩份建置比對。分清楚「使用者輸入可以錯」與「程式寫到自相矛盾」是主要目標。</p>
+<h2>研究問題</h2>
+<p>如何在兩個建置版本中，都用相同的輸入看到明確的拒絕？更進一步，怎樣確保測試本身不會因為和被測的檢查依賴同一項設定，讓沒有執行任何檢查也算成功？範例約定只接受整數一到二十，格式錯誤和範圍錯誤可以用同一個對外訊息，但在測試表上要列不同原因。設計一個細節：拒絕發生時不改輸出變數。這可以核對程式不只回傳錯誤，也沒有把半成品留給下游。</p>
+<h2>背景：產品契約和內部約定</h2>
+<p>正常的產品必須能接住非預期的表單值，不會預設填表人、上游服務或檔案每次都完全照你的契約傳資料。當資料不符合介面的承諾，程式可以提供清楚的錯誤和重新輸入的機會；這是應用程式的正常分支。另一種檢查則用來抓程式設計者的錯，例如內部索引表的大小不該在初始化後變動。這類偵錯檢查在開發中很有用，但應依團隊的建置方式決定使用場合。將對外的驗證藏在可能被省略的斷言裡，讓兩種責任混成一個條件，測試通過也通常很難發現少了一邊。</p>
+<p>同樣的道理還有一個細節：別在斷言運算式中順便執行必要副作用。假設開發者在檢查條件時順便增加成功次數，另一版本排除該運算式，計數行為就跟著消失。即使你本來只打算做內部檢查，也要把更新資料和驗證條件分成兩步。這讓同事能清楚辨認哪一行是產品行為，而不必知道開發版與正式版具體差在哪才能追查功能。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>外部輸入 → 正常解析 → 不合格就傳回明確錯誤
+程式內部 → 契約成立後處理 → 偵錯檢查用於開發驗收
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>用支援 C++17 的編譯器，將下面存成 order.cpp。程式將文字轉成整數，但不使用部分解析結果，也不在驗證通過前更新輸出。程式的測試上使用明確的控制流程及非零離開狀態，沒有用 assert 決定整個測試是否執行。解析函式和測試都可以在本機獨立閱讀，不需要交易服務或帳號。</p>
+<pre tabindex="0"><code>#include &lt;charconv&gt;
+#include &lt;iostream&gt;
+#include &lt;string_view&gt;
+#include &lt;system_error&gt;
+
+bool parse_box_count(std::string_view input, int&amp; out) {
+    if (input.empty()) return false;
+    int value = 0;
+    const char *end = input.data() + input.size();
+    auto result = std::from_chars(input.data(), end, value);
+    if (result.ec != std::errc{} || result.ptr != end) return false;
+    if (value &lt; 1 || value &gt; 20) return false;
+    out = value;
+    return true;
+}
+
+int main() {
+    struct Trial { std::string_view input; bool valid; int expected; };
+    const Trial trials[] = {
+        {&quot;&quot;, false, 99}, {&quot;1&quot;, true, 1}, {&quot;20&quot;, true, 20},
+        {&quot;21&quot;, false, 99}, {&quot;-1&quot;, false, 99}, {&quot;3a&quot;, false, 99}
+    };
+    for (const auto&amp; t : trials) {
+        int out = 99;
+        if (parse_box_count(t.input, out) != t.valid || out != t.expected) {
+            std::cerr &lt;&lt; &quot;check failed\n&quot;;
+            return 1;
+        }
+    }
+    std::cout &lt;&lt; &quot;6 checks passed\n&quot;;
+}
+</code></pre><pre tabindex="0"><code>c++ -std=c++17 -O0 order.cpp -o order-check
+c++ -std=c++17 -O2 -DNDEBUG order.cpp -o order-release
+./order-check
+./order-release
+</code></pre><p>兩份建置都應執行六個檢查並印出通過。空文字是沒有數字，負一和二十一有完整數字卻不在範圍，三後面有字母則不是完整欄位。解析器先核對轉換所報告的結果，再看最後讀到哪裡，是為了避免忽略剩餘字符。即使這次所有錯誤同樣回傳 false，測試資料仍能覆蓋不同分支。若產品要分別顯示「請填寫」、「只能填整數」、「超過箱數」，應再改回傳型別以承載原因，而不是從掃描後的整數值猜是哪一條歧路。</p>
+<h2>結果怎麼判讀</h2>
+<p>實際測過本地 GCC 定義 NDEBUG 的出貨組態，仍完成六個檢查並印出通過。</p>
+<p>先確認兩個結果有沒有都跑到印字，也確認有出錯時測試確實能失敗。這不必修改解析器使它接受錯誤資料。可以暫時在測試資料表把有效的二十設定成預期十九，再建置和執行，預期兩版都要以失敗碼離開。這個變形只讓測試的期待與功能不一致，不改任何產品要保護的輸入規則。如果第二版依然寫通過，問題可能是測試根本沒有執行、你執行了舊檔案，或日誌系統吞掉了失敗碼。將這輪的預期、結果和修回後的成功紀錄分開，避免將刻意變錯的資料表當成產品原規格。</p>
+<p>還有一項常見差異是空白的處理。現在介面定義整個欄位都必須是整數，因此有前後空白的文字不會被接受。若產品要求友善地修剪空白，應在進入解析前明確做規格化，並加上一組測試來說明清理後的結果。不能一邊將程式改成更寬容，一邊繼續宣稱所測的是原先嚴格規則。邊界資料的語意該寫進需求，再用各版本共同的測試鎖住，而不是交給開發環境的斷言設定決定。</p>
+<h2>實務交接</h2>
+<p>審查團隊程式時，先清點三種內容：讀外部資料的位置、內部資料約定、和用來驗證二者的測試。看到 assert 接在表單、檔案、命令列參數或跨程序訊息的入口時，問它是只檢查一個已被驗證過的內部假設，還是實際負責拒絕外來資料。前者可以與正式檢查並存，後者應改成可觀察的正常錯誤路徑。最後確認測試本身在使用的建置設定確實仍執行，一次保存合法案例、邊界案例和一個刻意設定錯預期且會失敗的測試結果。這件事不只對資安團隊有用，也能減少發行版偶爾壞掉、開發版怎樣都好的支援成本。</p>
+<h2>覆蓋練習：把錯誤分支加入操作紀錄</h2>
+<p>假設這個表單接在一個會留下歷史紀錄的工具上。若讀到錯誤資料，除了要回傳拒絕，還不能變更使用者上一筆正確訂單。請先連續送入三筆合法、非法、合法的測試資料，順序保留在測試表中。若用原來定義的函式驗收，拒絕發生時 out 必須保留上一筆資料；容器寫入也應放在成功分支的後面，不能把「這次回傳 false」等同「先前已經發出的儲存工作自動取消」。核對方法是分別記解析結果、暫存輸出和新增紀錄的筆數，再比較開發版與出貨版是否一致。</p>
+<p>下次如果要把查核移到自動發行，不必讓一個巨大的終端輸出承擔所有說明，可以讓每個測試案例帶自己的名字。把左界、右界、超過右界、字元尾巴及維持原值分別列名，除了總數，也留下哪一種失敗會讓執行結果不是零。如果同事臨時修改建置命令，檢查報表還應能分辨是測試成功、測試跑不到，或測試表沒有被產出。未看到結果不能算成成功，尤其是同一個建置選項會同時影響執行檔與測試框架時，這一欄應該從一開始就保留。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://eel.is/c++draft/assertions">C++ 標準草案：assertions</a></li>
+<li><a href="https://eel.is/c++draft/charconv.from.chars">C++ 標準草案：from_chars</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/cfg-indirect-calls/"><small>上一篇</small>Control Flow Guard 管的是哪種呼叫？</a><a href="/series/parser-contract-checklist/"><small>下一篇</small>審查二進位解析器：別只問「有沒有檢查長度」</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

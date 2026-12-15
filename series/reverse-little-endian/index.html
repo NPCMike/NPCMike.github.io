@@ -4,4 +4,40 @@
 <meta property="og:title" content="78 56 34 12 是 0x12345678，還是另一個數字？"><meta property="og:description" content="同一組原始位元組，按小端序讀成無號 32 位元是 0x12345678，按大端序則是 0x78563412。"><meta property="og:url" content="https://npcmike.com/series/reverse-little-endian/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 04 / 20 · 短讀</span></p><h1>78 56 34 12 是 0x12345678，還是另一個數字？</h1><p class="summary">同一組原始位元組，按小端序讀成無號 32 位元是 0x12345678，按大端序則是 0x78563412。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>位址遞增 → 78 56 34 12｜小端序高位在右</code></pre></figure><p>同一組原始位元組，按小端序讀成無號 32 位元是 0x12345678，按大端序則是 0x78563412。如果原資料是四個獨立欄位，兩種答案都猜錯了。把四格畫在紙上標偏移與欄位寬度，再逐格驗算權重。猜它是尺寸時，拿第二筆已知尺寸的樣本對一下，別因為數字看起來合理就採用。</p><p><a href="https://docs.python.org/3/library/struct.html">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-macho-load-commands/"><small>上一篇</small>Mach-O 的 Load Commands 在說什麼？</a><a href="/series/reverse-basic-blocks/"><small>下一篇</small>一個 if 在流程圖裡會變成幾塊？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 04 / 20 · 短讀</span></p><h1>78 56 34 12 是 0x12345678，還是另一個數字？</h1><p class="summary">同一組原始位元組，按小端序讀成無號 32 位元是 0x12345678，按大端序則是 0x78563412。</p><h2>摘要</h2>
+<p>一份二進位檔案不會自己宣告「接下來四個位元組是一個整數」。同樣四個位元組，可能是整數、兩個欄位、一段文字，甚至不是資料的起點。這篇從最小的整數轉換開始，做一個帶識別碼、長度與文字內容的教學格式。目標是讓你看一份未知格式時，知道什麼叫「這個解法剛好看起來合理」，也知道如何找另一個條件來確認。最後用多組樣本分辨位元組順序、寬度、正負號，以及文字和數字之間容易混淆的關係。</p>
+<h2>背景：順序、寬度、型別是三件事</h2>
+<p>把四個位元組讀成一個整數，首先要確定哪個位元組代表較低位。在小端序，檔案先放最低有效的位元組；在大端序，檔案先放最高有效的位元組。同一個位置裡的八個位元沒有因此重新排列，改變的是哪個位元組搭配哪一級權重。就像四位數裡千位、百位、十位、個位各有不同價值，而兩個人對排列方向有不同約定。</p>
+<p>欄位寬度是獨立決定的。讀四個還是讀兩個位元組，不會被端序自動救回。如果格式寫的是兩個十六位整數，直接把那四個位元組讀成單一三十二位整數，即便算式正確，也回答了錯的問題。正負號也一樣：同樣的位元圖案可以當成無號值，或者在雙補數約定下解讀成負值；不應看到數字超出原本預期就偷偷更換型別。</p>
+<p>讀到英文字母或中文時，先問欄位的資料類型。文字編碼可能涉及順序，但一般的原始文字不會因為附近其他欄位採小端序而倒過來。把端序當成整份檔案的「反轉按鈕」是常見誤會；每個欄位各自使用何種表示法應由規格或驗證證據決定。</p>
+<h2>教學格式與操作步驟</h2>
+<p>自製格式定義如下：最前面兩個位元組是固定的英文字母 NX，後面四個位元組是小端序無號長度。接下來緊接指定數量的 UTF-8 文字位元組，檔案結束。刻意不放其他欄位，以便用檔案大小做一條獨立的證據。用一個三位元組的例子畫在紙上：</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>偏移       0  1 | 2  3  4  5 | 6  7  8
+位元組    4E 58 | 03 00 00 00 | E8 B2 93
+欄位        NX  |      3     |   貓
+</code></pre></figure>
+<p>第一步，不跑工具，手算四個位元組。從左到右賦予權重一、二百五十六、二百五十六的平方，以及三次方，數字就是三。如果交換權重順序，第一個位元組會乘到三次方，結果遠大於餘下的資料量。判讀重點不是「大數看起來怪」；而是格式定義了確切的長度約束，錯誤解讀不能同時滿足它。假如改用另一種格式允許分割檔案或半筆紀錄，不能直接搬用這個判斷。</p>
+<p>第二步，用短程式做一個讀者可自行修改的解析器。先確認有完整標頭，再確認識別碼，其次把欄位讀出，最後驗證實際位元組數。把文字解碼放在長度檢查之後，以免錯位引起的文字錯誤搶走注意力。下面只處理這個教學格式；看到格式不符就回報原因，不替它訂出第二套標準。</p>
+<pre tabindex="0"><code>def decode(raw):
+    if len(raw) &lt; 6 or raw[:2] != b&quot;NX&quot;:
+        raise ValueError(&quot;invalid header&quot;)
+    size = int.from_bytes(raw[2:6], &quot;little&quot;, signed=False)
+    payload = raw[6:]
+    if len(payload) != size:
+        raise ValueError(&quot;byte count mismatch&quot;)
+    return payload.decode(&quot;utf-8&quot;)
+
+data = bytes.fromhex(&quot;4E 58 03 00 00 00 E8 B2 93&quot;)
+print(decode(data))
+</code></pre><p>第三步，固定欄位表，只替換一個因素。有三個值得試的改動：長度欄改成大端序排列但文字維持不變；文字改成兩個英文字母但不改長度；文字仍給三個位元組，卻改成不合法的 UTF-8。前兩種預期卡在長度不符；第三種則長度通過，文字解碼失敗。三個測項中每次只改一個因素，可以看到是哪一道檢查先給出有用的訊息。若試題順序已改成「先解碼再檢查長度」，就不能期待同樣的錯誤呈現；這是驗證順序改變，不代表端序已改變。</p>
+<h2>結果怎麼判讀</h2>
+<p>單一有效樣本可能分不出兩種格式。四個位元組全零時，大小端都得到零。只拿一個恰好左右對稱的值，例如前後成對的位元組，兩套算法也可能得出相同值。若你要證明是小端序，應選一組不同方向能產生不同結果的數字，並且確認欄位位置和寬度都不變。教學範例用三接近最小正長度又不對稱，適合當作第一組；第二組若用二百五十六個純英文字母，可以讓長度欄的非零值移到第二個位元組，增加辨別力。</p>
+<p>有人看「貓」在螢幕上只有一個字，會直覺把長度填成一。這個格式的長度描述的是 UTF-8 編碼後的位元組數，所以答案是三。換成兩個英文字母正好是兩個位元組，只看英文就會把字數和位元組數誤認為同一概念。練習時最好同時保留一個非英文樣本、一個空字串，以及一個能讓數值跨越一個位元組的較長樣本。這三個組合分別檢查編碼計數、零值判讀和位元組權重。</p>
+<p>再來核對標題那一問。把 78 56 34 12 當成四個位元組的小端序整數，結果是 0x12345678；若指定四個位元組的大端序，結果是 0x78563412。若規格寫的是兩個小端序十六位整數，就應回報 0x5678 和 0x1234，而不是從兩個大數裡挑一個。先回答「欄位怎麼切」，再回答「每欄如何轉換」，是本篇最重要的順序。</p>
+<h2>容易誤判的地方</h2>
+<p>端序不是整份檔案必須只選一種的設定，尤其在包含外部嵌入資料時很容易遇到混用。不要因為標頭採一種順序，就推論文字或內嵌區塊都一樣。也不要把十六進位編輯器的欄位視圖當作原始資料；同一份資料以單位元組與四位元組群組顯示時，呈現順序可能看來不一致。判讀時先切到逐位元組顯示，紀錄工具的群組方式。</p>
+<p>寫筆記時不要只寫「這裡讀到三」。應該留下四件事：從哪個檔案偏移起算、取幾個位元組、以何種端序與正負號讀取，以及哪個獨立條件支持這個解讀。這樣即使別人拿到不同長度與不同內容的樣本，也能用你的方式檢查，而不是只核對一個偶然符合的答案。</p>
+<p>若兩種解讀都滿足目前長度，應保留兩種解釋。接著找至少一份內容長度已知、且數字的高低位不同的資料來驗證。別選自己先猜出長度的樣本，否則只是拿猜測反覆證明自己。</p>
+<h2>延伸閱讀</h2>
+<p><a href="https://docs.python.org/3/library/stdtypes.html#int.from_bytes">Python 整數型別文件</a> 說明如何明確指定 byteorder 和 signed。<a href="https://docs.python.org/3/library/struct.html#byte-order-size-and-alignment">Python struct 文件</a> 則適合把多個欄位寫成格式字串。要從這個範例往下走，可以自行加一個版本欄，再設計兩筆不同版本的樣本，看看是否能在不誤解舊檔案的情況下加入新欄位。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-macho-load-commands/"><small>上一篇</small>Mach-O 的 Load Commands 在說什麼？</a><a href="/series/reverse-basic-blocks/"><small>下一篇</small>一個 if 在流程圖裡會變成幾塊？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

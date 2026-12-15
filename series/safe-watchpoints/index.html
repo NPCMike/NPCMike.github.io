@@ -4,4 +4,55 @@
 <meta property="og:title" content="誰改了這個數值？用監看點，不用到處加 printf"><meta property="og:description" content="對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。"><meta property="og:url" content="https://npcmike.com/series/safe-watchpoints/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 12 / 20 · 短讀</span></p><h1>誰改了這個數值？用監看點，不用到處加 printf</h1><p class="summary">對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。</p><p>例如縮圖寬度已讀成 640，顯示前卻變成 0。在有符號的本機測試版鎖定該欄位的實際位置，再查看第一次不符合預期的寫入。應從資料仍可被有效觀察的時間開始，而不是等到物件已結束生命才設。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>變數值正確 → 設資料監看 → 發生變動 → 檢查寫入的 frame</code></pre></figure><p>最佳化會讓區域變數的位置改變，硬體監看點的數量與可監看的大小也有平台限制。實驗可以先用固定大小的自有測試資料來降低干擾，並以實際命中的指令與呼叫鏈佐證。</p><p>延伸閱讀：<a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Set-Watchpoints.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/race-vs-deadlock/"><small>上一篇</small>資料競爭跟死結，不是同一種「卡住」</a><a href="/series/symbols-build-identity/"><small>下一篇</small>崩潰位址不夠，先確定你拿到同一份符號</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 12 / 20 · 短讀</span></p><h1>誰改了這個數值？用監看點，不用到處加 printf</h1><p class="summary">對自己的程式，資料監看點能把注意力從「萬一有人改」移到實際寫入。</p><h2>摘要</h2>
+<p>程式最後顯示「佇列剩三筆」，而你記得只載入兩筆，通常會先在每個可能更新佇列的函式加一條日誌。當來源很多，這種作法難以確定有沒有漏掉某條路徑。監看點反過來從資料開始：先認出哪一個變數需要解釋，再請除錯器在它的值改變時停住。本文用一支只有三項正常工作的本機程式，逐次核對新舊值、在哪個呼叫鏈更新、是否符合預期。結果可以變成精確 bug 紀錄，也能讓你知道什麼時候反而該換成日誌或測試。</p>
+<h2>研究問題</h2>
+<p>面對一個確定被更新但不知道由誰更新的資料，依照資料設中斷與依照某個函式設中斷，有什麼差別？前者需要知道真正的變數和它的存活區間，但不要求你猜對是哪個函式先出手；後者很適合已知可疑位置的情形，卻可能完全沒走到另外一個更新來源。我們固定一份有工具資訊的可執行檔，監看一個未啟動其他執行緒的全域變數，避開區域變數已離開或暫存器被最佳化等額外情況。之後才把技術帶回實際專案。</p>
+<h2>背景：先確認資料到底是哪個</h2>
+<p>斷點回答「程式走到這裡了嗎」，監看點回答「這個值什麼時候改了」。兩者不是彼此替代。若要知道某項流程是否被選中，直接停在那個流程會比監看十個變數清楚。但若你只知道一個數字最後不對，而變數定義位置很明確，用監看點通常可以快速縮小責任路徑。要注意，來源欄位可能有許多相同名字的實例。監看設好後，先確認它屬於這次測試關心的實例，例如正在顯示而非正在寫回快取的那一組資料，不要把另一份同名的欄位誤判成目前畫面。</p>
+<p>除錯器可以使用處理器支援，或由軟體方式重新評估表達式；不同平台和工具提供的種類不見得相同。資料監看所需的硬體資源不是無限，不適合用來覆蓋整份複雜結構。停在改變之後是常見經驗，有時除錯器呈現的源碼行已經到下一個可映射位置，因此應結合新舊值與框架，而不是只看行號。對以值變化為條件的監看，將同一個值寫回也可能沒有停住；如果你要問的是「有沒有執行某次寫入」而不是「這格是否改了」，這已經是另一個實驗問題。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>找已知的執行位置：猜函式 → 設斷點 → 有執行就停住
+找已知的資料位置：定欄位 → 設監看 → 值被改變時停住
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>把以下存成 queue.c。示例中的工作都只增加或移除正常數量，最後應傳回三，程式不用配置外部資源，也沒有其他行程參與。首先做普通建置，記錄終端輸出；再裝載剛才那個二進位檔於 GDB。初次練習用不開最佳化的設定，以免把最佳化造成的資料位置變化當成監看失敗。正式產品未必能這樣使用編譯設定，後面才說如何對照。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+
+int pending = 0;
+void load_initial(void) { pending += 2; }
+void add_new(void) { pending += 2; }
+void dispatch_one(void) { pending -= 1; }
+
+int main(void) {
+    load_initial();
+    add_new();
+    dispatch_one();
+    printf(&quot;%d\n&quot;, pending);
+    return pending == 3 ? 0 : 1;
+}
+</code></pre><pre tabindex="0"><code>cc -g -O0 queue.c -o queue
+./queue
+gdb -q ./queue
+</code></pre><p>進入 GDB 後，按照下面指令開始。start 是為了讓程式先走到 main 開頭，讓你可以在第一項更新之前看資料。設完監看後以 continue 走到下一次改變。每一次停住，先抄除錯器報告的新舊值，再用 bt 核對框架的函式名稱。第一次停住時，若忘記抄到哪個舊值，不妨結束此次程序並從同樣輸入再開始，不要從晚一點的值猜之前發生過什麼。</p>
+<figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>(gdb) start
+(gdb) watch pending
+(gdb) continue
+(gdb) bt
+(gdb) continue
+(gdb) bt
+(gdb) continue
+(gdb) bt
+</code></pre></figure>
+<p>建議草稿用三欄：變更前後、更新者、業務動作。預期先由初始載入將零改為二，再由新增工作改為四，最後派送改為三。目的不是將變數改回你想要的數值，程式內部仍照原來的邏輯跑。若觀察行號落在函式的結尾，核對框架是否屬於預期更新者，以及變更前後對不上時是否漏記第一個事件。工具實際顯示的另外幾行內容可能因為版本不同而有差異，把必要事實抄清楚就足夠。本文的數字是由程式推得，沒有把尚未執行的 GDB 工作階段寫成既成實測。</p>
+<h2>結果怎麼判讀</h2>
+<p>假設正常程式原本就允許載入後另外加兩筆，那麼結果三是正確的。你以為只有載入的兩筆，代表測試預期和執行功能對不上，並不是派送一筆有錯。若產品需求改為讀入後只能一次加入一筆，應該核對新增資料流的輸入是幾筆，不能直接把最後的顯示修成兩筆。監看點最有價值的地方正是在於能定位第一次偏離產品預期的狀態，之後的幾次程序只是從錯的狀態繼續做原本對的事情。</p>
+<p>再做一個改動：將 add_new 的新增量改為三，更新預期輸出為四。重新建置，抄兩次結果。應該只有第二次的增量和後續狀態受影響；第三步「派送一筆」不因前一個值改變就變成派送兩筆。如果看到第一次事件就不同，請確認終端機開的是新編好的檔案，以及執行前有沒有重新開啟該進程。將兩次最初偏離的位置放在報告中，會比只貼一個最終值更能驗證修正是否有效。</p>
+<h2>要換回日誌的時機</h2>
+<p>多執行緒或高度依賴時序的程式，除錯器停住當下會改變實際排程。若問題只在不停止的連續操作出現，用小量有專用識別碼的狀態日誌，通常比在重試循環裡停幾百次有用。資料級監看也必須選對該次物件的壽命；區域變數離開範圍後，原來那個記憶體位置可以重新拿來放別的資料。從全域示例帶回真實專案時，先記下物件建立和離開的範圍，再決定設在哪一層。</p>
+<p>最後整理紀錄時，附上哪個版本、哪個變數、哪個測試輸入與哪一次精確更新。若後續需要同事在另一台機器驗證，請他先從同一份源碼建置，再以同一條路徑重跑，不必要求絕對地址完全一致。這樣得到的是一段可以合理核對的因果鏈，而不是一張只有紅色數字的截圖。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Set-Watchpoints.html">GNU GDB：Setting Watchpoints</a></li>
+<li><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Backtrace.html">GNU GDB：Backtrace</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/race-vs-deadlock/"><small>上一篇</small>資料競爭跟死結，不是同一種「卡住」</a><a href="/series/symbols-build-identity/"><small>下一篇</small>崩潰位址不夠，先確定你拿到同一份符號</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

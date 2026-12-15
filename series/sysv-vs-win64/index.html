@@ -4,5 +4,42 @@
 <meta property="og:title" content="同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？"><meta property="og:description" content="指令集一樣，不代表作業系統替函式約定了同一套交接方式。"><meta property="og:url" content="https://npcmike.com/series/sysv-vs-win64/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 02 / 20 · 短讀</span></p><h1>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</h1><p class="summary">指令集一樣，不代表作業系統替函式約定了同一套交接方式。</p><p>同一個展示函式接受兩個整數。把 Linux 版的 RDI 當成 Windows 第一個參數，就像拿錯班表：後續每個推論都可能錯一格。上圖只畫一般整數參數；浮點、聚合型別及可變參數有各自規則。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>Windows：RCX → RDX → R8 → R9
-SysV：   RDI → RSI → RDX → RCX → R8 → R9</code></pre></figure><p>做跨平台分析時，先標上「Windows x64」或「System V AMD64」，再標簽名。若是編譯器產生的內部函式，仍要檢查實際呼叫點，不能無條件套用對外 ABI。</p><p>延伸閱讀：<a href="https://gitlab.com/x86-psABIs/x86-64-ABI">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/win64-abi/"><small>上一篇</small>x64 的前四個參數去哪了？</a><a href="/series/stack-unwinding/"><small>下一篇</small>Call stack 是怎麼找回上一層的？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 02 / 20 · 短讀</span></p><h1>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</h1><p class="summary">指令集一樣，不代表作業系統替函式約定了同一套交接方式。</p><h2>摘要</h2>
+<p>想像兩個人在不同城市把同一批包裹交給物流站。一座車站從一號櫃開始收，另一座先用三號櫃。包裹沒有變，櫃子的交接規則變了。六十四位元 Linux 和 Windows 也可以跑同樣的加法指令，卻對「第一個參數放哪裡」給出不同答案。本篇使用完全相同的六個座標值，用兩份編譯清單驗證這個差異，並建立一張可以帶回日常除錯的對照表。</p>
+<h2>研究問題與觀察設計</h2>
+<p>待驗證的不是哪一種慣例比較快，而是「同一份源碼、同一種處理器，改變目標平台後，呼叫端的資料流在哪裡分岔」。觀察要分成兩層：先用函式宣告確認六個參數的順序與型別，再看呼叫指令前最後交付的位置。不要把函式內部暫存資料搬家的指令算進這一輪。實作選用小整數避免結構體、浮點、可變參數等其他分類規則。兩邊各保留一份原始清單與一份自己標的對照表，才能核對哪個解讀來自規格，哪個來自編譯器恰好挑的指令順序。</p>
+<p>這項比較有一個重要前提：目標平台不等於執行終端機的機器。使用 Windows 上的 Linux 子系統編譯 Linux 程式，或從其他主機交叉編譯，判斷時要看編譯器最終輸出平台。若不能用兩邊工具，也可以先把單邊跑通，再拿另一邊的規格做明確標記的預測；不要把預測欄假裝成已觀察欄。</p>
+<h2>背景：指令集不是交接手冊</h2>
+<p>指令集定義處理器怎麼做加法、載入記憶體和跳到另一段程式。應用程式二進位介面則進一步約定編譯器、函式庫和作業系統如何合作。參數位置、誰要保存某些暫存器、返回值怎麼交回，都屬於這層約定，而不是處理器逐條強制。少了共同規則，一方以為對方把第一欄傳到某處，另一方卻在另一個地方接收，即使兩邊的加法在自己的清單裡都看起來合理，整體結果也會錯。</p>
+<p>System V AMD64 對簡單整數參數依序使用六個整數暫存器。Windows x64 的預設規則為前四個位置分配相應暫存器，在我們這組單純整數中，後兩個透過堆疊交付。Windows 的呼叫端另外提供四個位置的預留空間；它不是「把所有參數各存一份」的同義詞。看見某格存在，只表示有一個可用位置，不表示程式真的對它寫過。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>邏輯參數          1     2     3     4     5       6
+Linux SysV        RDI   RSI   RDX   RCX   R8      R9
+Windows x64       RCX   RDX   R8    R9    stack   stack
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>下例把若干小整數做線性加權。每個位置乘的值不一樣，這比單純相加更容易發現順序被抄錯。將檔案存作 slots.c，兩邊使用同一份檔案。Linux 在常見的本機六十四位元 GCC 環境執行第一個指令；Windows 則在 Visual Studio 的 x64 開發者命令提示字元執行第二個。兩個指令都不需要連線，也未涉及修改系統設定。</p>
+<pre tabindex="0"><code>int weigh(int a, int b, int c, int d, int e, int f) {
+    return a + 2*b + 3*c + 4*d + 5*e + 6*f;
+}
+int main(void) {
+    return weigh(1, 4, 7, 10, 13, 16) == 231 ? 0 : 1;
+}
+</code></pre><figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>gcc -O0 -S -masm=intel slots.c -o slots-linux.s
+cl /nologo /Od /FAcs /Faslots-windows.asm slots.c
+</code></pre></figure>
+<p>在兩份輸出各找 main 裡對 weigh 的呼叫。把觀察點設在呼叫前，不是設定第一個參數的那一行。然後針對每個值向前找最後一次寫入：例如看到某個暫存器先被設定成別的數字、後來改成測試值，要抄的是呼叫時仍然留在裡面的後者。先列第一、第二個，接著再列第五、第六個，最後用中間兩個值核對沒有漏看其他寫入。避免只照螢幕上指令的行序抄，編譯器不必從第一個參數開始設定。</p>
+<p>若 Windows 的第五和第六個值先在暫存器短暫出現，再由同一個暫存器寫到不同位址，表格的交付位置仍寫堆疊。反過來，若 Linux 裡某個值明明寫入整數暫存器，剛進函式就被暫存到區域記憶體，表格的交付位置還是填暫存器，另開一欄記接收後存放位置。這兩欄能把「為了形成參數做的中間操作」和「規格承諾的交接處」拆開。</p>
+<h2>結果怎麼判讀</h2>
+<p>這支程式手算為一加八加二十一加四十加六十五加九十六，等於二百三十一。本文在 x86_64-linux-gnu 的 GCC 用不開最佳化的組合輸出確認，呼叫前實際出現六條整數寫入，順序為第六格到第一格，位置與 System V 表相符。這次沒有執行 Windows 編譯，因此 Windows 欄是依微軟規格推導的讀法。實驗紀錄保留這個區別：僅證明已檢查的環境，不聲稱每一組工具都會產生同一串指令。你拿到的清單經常會對三十二位元整數顯示 EDI、ESI、ECX 或 R9D；它們是上表相關暫存器的低位名稱。寫紀錄時可以保留清單名稱，再加一個括號說明是哪個交付格，比把所有名字機械改成六十四位元更好複查。</p>
+<p>如果第一個值在兩邊分別進了 RDI 和 RCX，但產生的加權結果一致，這正是交接規則不同而功能不變的證據。若第五個被你判作 Windows 的 R8，請用數值反查：測試值十三到呼叫時究竟還留在哪裡？被另一個值覆蓋的暫存器不是最終答案。需要檢查編譯目標時，回頭核對所用工具的目標架構和檔案格式，不以指令拼法或清單副檔名單獨判斷。</p>
+<p>接著把第五格的十三改為十四，保留第六格十六，重跑兩份清單。預期總和只增加五。這個小實驗能同時檢查你是否把第五格抄成第六格，也能證明位置的差異並不改變程式功能。在筆記寫出變更前後兩列，以及哪一個值是你真的從輸出讀到的。若出現不符合預期的現象，先查是不是比較到上一次的組合輸出或誤把 callee 內的保存動作當成 caller 的傳值操作。</p>
+<h2>判讀前的核對表</h2>
+<p>本例的暫存器對照只用於這種純整數固定原型。系統規格對浮點和可分類的混合資料型別另有規則，不宜把上表直接套到所有函式。兩份清單記錄的是函式交接規則，也不是直接解讀作業系統呼叫的參數表。遇到每個參數的來源看起來都合理、整體卻錯位時，最先確認的應該是介面兩端是否同意同一份原型、同一個目標與同一套慣例。把這三項連同編譯參數寫在除錯紀錄上，比只截一張暫存器圖更有用。</p>
+<h2>補充實驗：把兩欄一起換順序</h2>
+<p>現在將呼叫裡第五與第六個值對調，函式的加權式保持不變。原來第五格是十三、第六格是十六；對調後，兩格的貢獻總和少三。先在紙上推得新總和為二百二十八，再比對各平台新舊清單。Linux 的判讀點是第五格與第六格分別對應的整數暫存器所收到的內容。Windows 則應核對兩次寫入所用的完整位址，不以哪個數字先出現斷定排列順序。如果你想把結果交給同學重查，平行放上原始輸入、交換後的輸入、兩個交付位置及公式，不要只貼最後的總和。這樣即使對方沒有同一版本編譯器，也可以檢查清楚：錯的是加權模型、抄表順序，還是使用了不對的目標。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/master/x86-64-ABI/low-level-sys-info.tex">x86-64 psABI 官方原始規格：Low Level System Information</a></li>
+<li><a href="https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention">Microsoft Learn：x64 Calling Convention</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/win64-abi/"><small>上一篇</small>x64 的前四個參數去哪了？</a><a href="/series/stack-unwinding/"><small>下一篇</small>Call stack 是怎麼找回上一層的？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

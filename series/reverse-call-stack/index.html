@@ -4,4 +4,36 @@
 <meta property="og:title" content="call 前後，堆疊多了什麼？"><meta property="og:description" content="在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。"><meta property="og:url" content="https://npcmike.com/series/reverse-call-stack/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 08 / 20 · 短讀</span></p><h1>call 前後，堆疊多了什麼？</h1><p class="summary">在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>呼叫前：呼叫端堆疊 → call → 回傳地址＋呼叫端堆疊</code></pre></figure><p>在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。拿自己寫的雙層函式暫停在呼叫前後，記下 RSP 和頂端內容。不要把教材的堆疊圖當成固定版型：省略 frame pointer、內聯和尾呼叫，都可能改變你看到的畫面。</p><p><a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-x64-abi/"><small>上一篇</small>都是 x86-64，為什麼第一個參數不在同一個暫存器？</a><a href="/series/reverse-debug-and-release/"><small>下一篇</small>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 08 / 20 · 短讀</span></p><h1>call 前後，堆疊多了什麼？</h1><p class="summary">在 x86-64 的一般近距離 call，CPU 把下一條指令位址放上堆疊再跳去目標；區域變數的空間則要看函式後來有沒有額外調整。</p><h2>摘要</h2>
+<p>想讀懂函式如何從某行跳走又回得來，可以把堆疊看成幾張有時間標記的快照。同一個地址在呼叫前、剛進函式、建立區域資料後和準備返回時，可能代表不同東西。本文用一段含兩個小函式的 x86-64 教學模型，逐步檢查近距離呼叫與返回造成的變化，再追一段帶有巢狀呼叫的例子。重點是自己能在筆記裡算出回到哪一行，不是只背「call 會壓返回位址」。</p>
+<h2>研究問題：哪個時刻的堆疊？</h2>
+<p>先定義三個容易混在一起的詞。堆疊指標是目前頂端的位置；返回地址是這一層呼叫做完後要繼續執行的下一個地址；堆疊框架通常指某個函式使用的一組位於堆疊上的資源與記錄。你可能在除錯器按下進入下一行，看見這三件事同時變動，但不同指令負責不同工作。呼叫指令本身並不知道區域變數叫什麼，也不會自動製造編譯器高階語言中的框架。額外的儲存位置、保存暫存器，以及是否使用框架指標，都要看進入函式後的指令和介面。</p>
+<p>取一段想像的教學清單。假設呼叫前堆疊指標為十六進位一千。這裡的地址只是算術示意，不代表任何實際程式的地址。第一個函式呼叫指令下一行在 0x401025；第二個函式稍後又會呼叫一個小工具，該次呼叫下一行在 0x401105。設計成兩個不同的數字，是為了讓巢狀例子不能靠猜先後混過去。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>0x401020  call worker
+0x401025  下一步：使用 worker 回傳的結果
+
+0x401100  call helper
+0x401105  下一步：worker 使用 helper 的回傳值
+</code></pre></figure>
+<h2>操作步驟：先只追兩次呼叫</h2>
+<p>第一步，將呼叫指令執行前的堆疊指標寫在紙上。以本例 x86-64 的近距離直接呼叫，處理器把下一條指令的地址放在堆疊上，然後將控制轉移到目標。在六十四位模式，這裡用八個位元組記錄返回地址。位址由 0x1000 降到 0x0FF8。於是 worker 剛進去且尚未執行自己的指令時，頂端存著 0x401025。注意這不是 worker 的入口地址，也不是 call 指令的位置，而是呼叫者之後該接著走的位置。</p>
+<p>第二步，先假設 worker 沒有自行配置額外空間，也沒有更改目前堆疊位置，直接去呼叫 helper。此時頂端再降低八個位元組，到 0x0FF0；最新存入的是 0x401105。兩個地址各自有用處，不可以看到最新的一個，就把較早的叫作過期資料。helper 做完先回到 worker 的剩餘工作，worker 完成才回到原呼叫端。</p>
+<figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>地址       進入 helper 後的內容
+0x1000     這個例子開始前的堆疊頂端位置
+0x0FF8     0x401025   worker 回上一層的位置
+0x0FF0     0x401105   helper 回 worker 的位置  ← 現在的堆疊頂端
+</code></pre></figure>
+<p>第三步，從末端反向驗算。假設 helper 沒有留下自行配置的空間，而且執行的是普通近距離返回。它以目前頂端的值繼續執行，堆疊指標回到 0x0FF8。這時下一條執行的是 worker 的 0x401105。worker 在同樣條件下返回，指標才回到起初的 0x1000，執行回到 0x401025。讀者可以用紙條疊出一樣的流程：壓入時先寫返回位置，移除時讀出最上方的紙條。若紙條的順序和地址表不同，先修正時點，不要去改地址迎合想像。</p>
+<h2>進階對照：函式自己借用空間時</h2>
+<p>現在只改 worker 的內容：它一開始另外將堆疊指標下移十六個位元組，留給自己的暫存資料，返回之前再把指標調回來。這時呼叫 helper 前，頂端位置不是原先的 0x0FF8，而是 0x0FE8；呼叫會再放八個位元組，把 helper 的返回地址放在 0x0FE0。helper 返回只能回到 worker 自己借用空間後的狀態，無法替 worker 結束它自己的配置。worker 還是要在自己返回前回到 0x0FF8。這個數值練習刻意沒有把任何具名變數放到外部地址；只要理解何者由呼叫指令、何者由函式內容維護，就能看懂圖。</p>
+<p>若實機看到的調整不是十六，也不表示程式算錯。編譯器可能留維護對齊的空間，保留暫存器值，或按呼叫慣例準備傳給下一個函式的區域。要把它們分辨出來，可以記「哪一條指令先改頂端」「改了多少」「後續用哪些相對位置」，等證據足夠再給那段空間命名。這篇的地址和欄位是紙上模型，不是通用編譯結果。</p>
+<h2>結果怎麼判讀</h2>
+<p>返回後堆疊指標上移，不表示舊的資料字節一定立刻被清零。看記憶體視窗時可能仍然看到以前的數字，但它不再是目前那層可以依賴的記錄。用「此時的有效範圍」描述比說「看得到就是還在用」準確。這也解釋了為什麼堆疊的現場快照常帶著看似程式指標的舊值：長得像返回地址只是線索，沒有使用中的框架或展開資料支持，不應拿它直接補一個 call 路徑。</p>
+<p>另一個常見錯誤是把所有函式進入後的第一行都當成保存框架指標，或者把省略這一步認成函式不像普通呼叫。工具鏈可以選擇不同的框架設計；要追呼叫鏈時，不要只靠一個固定暫存器串到底。若資料和功能涉及對應除錯器的展開規則，需先核對平台與該模組實際提供的資訊。反過來，在本文這樣由自己給定的清單，最可靠的證據是每一步已明示的值變化，不需要額外猜測編譯方式。</p>
+<p>可以自己換一題：把兩次返回地址改成更明顯的數字，再讓 worker 的額外空間改成三十二個位元組。先算 helper 入口的堆疊頂端，再算兩次返回後的位置是否能回到原點。不要只算最後；保留呼叫前、剛進入、執行完進入動作、返回前四個時點，即使途中某次算錯，也能找出第一個變得不一致的步驟。</p>
+<h2>練習：分開看單步結果與行號</h2>
+<p>真正用除錯器看自製程式時，建議選組合語言單步而不是只看原始碼單步。原始碼的一行可能對應多條指令，從呼叫前的一行走到函式中的下一個停點，中間的入門指令可能早已改過堆疊頂端。若你想確認呼叫指令自己做了什麼，只比對那一條指令前後；如果想理解框架，則另外記下函式接著調整頂端的指令。把兩種量測混在一起，就會算出看似合理、但無法說明是哪個機制造成的位元組數。</p>
+<p>另外，紙上示意沒有依任何作業系統的完整呼叫介面安排記憶體，所以不要把示意位址的末位數當成堆疊對齊規則。遇到架構或介面不同的程式，也應先確認該體系是否用堆疊存返回地址。本文提供的是 x86-64 指令的單步思考順序，不適合直接套在以連結暫存器為主的架構。</p>
+<h2>參考文件</h2>
+<p><a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html">Intel 64 and IA-32 Software Developer Manuals</a> 可在指令參考中查 CALL 與 RET 的近距離形式。<a href="https://learn.microsoft.com/en-us/cpp/build/stack-usage">Microsoft 的 x64 stack usage 文件</a> 則適合比較 Windows 函式可能額外安排的空間。前者告訴你指令怎麼改狀態，後者說明平台如何安排函式介面；把兩份文件的問題分開，才不會把語言慣例誤認成 CPU 自動完成的動作。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-x64-abi/"><small>上一篇</small>都是 x86-64，為什麼第一個參數不在同一個暫存器？</a><a href="/series/reverse-debug-and-release/"><small>下一篇</small>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

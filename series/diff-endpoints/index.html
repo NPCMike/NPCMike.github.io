@@ -4,8 +4,62 @@
 <meta property="og:title" content="Git diff 的兩點和三點，差一個點差在哪"><meta property="og:description" content="先確定你比較的是兩個版本，還是分支自己做的事。"><meta property="og:url" content="https://npcmike.com/series/diff-endpoints/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 03 / 20 · 短讀</span></p><h1>Git diff 的兩點和三點，差一個點差在哪</h1><p class="summary">先確定你比較的是兩個版本，還是分支自己做的事。</p><p>主分支和實驗分支從共同祖先分開後各改了檔案。想知道最終快照不同，用 git diff main topic；想審這個實驗分支新增了什麼，通常用 git diff main...topic。</p><p>前者用兩個分支尖端比較。後者以合併基底作左端點，以 topic 作右端點。所以寫研究筆記時，把兩個真正的端點標出來，比貼一整頁 diff 更有用。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>main
-      /
-共同祖先
-      \
-       topic</code></pre></figure><p>方向也重要。main...topic 和 topic...main 回答的是兩個問題。<a href="https://git-scm.com/docs/git-diff">Git diff 文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/one-variable-bench/"><small>上一篇</small>不同機器跑出不同時間，先別怪編譯器</a><a href="/series/artifact-manifest/"><small>下一篇</small>交接一份檔案時，順手交接它的指紋</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 03 / 20 · 短讀</span></p><h1>Git diff 的兩點和三點，差一個點差在哪</h1><p class="summary">先確定你比較的是兩個版本，還是分支自己做的事。</p><h2>摘要</h2>
+<p>團隊有個很常見的誤會：功能分支的作者只有新增一份檔案，評審卻說他把主分支的文件刪掉了。兩邊甚至可以各自貼出真的 Git 輸出。這篇用三個提交還原那個場景，不靠記憶背指令，而是先回答一個具體問題：比較兩個分支的現況，跟檢查功能分支從共同起點累積的改動，為什麼應該用不同的指令？做完會留下兩組可核對的檔案清單，也會知道遇到刪除標記時，怎麼分辨是方向選錯，還是真的有人刪了檔案。</p>
+<h2>問題與假設</h2>
+<p>先假設兩位同事各做了一件事。小楊在主分支新增退款說明，小周在功能分支新增匯出鍵盤操作說明。兩人都從同一天的版本開始，沒有互相取用對方分支。在這個情境裡，若拿主分支今天的資料夾放左邊、功能分支今天的資料夾放右邊，退款說明確實只在左邊。差異工具只好把它標成「從左到右會消失」。然而這和「小周下了一次刪除檔案的命令」是兩件事。前者描述兩個快照，後者是關於改動歷史的主張。</p>
+<p>實習時容易把這兩者混起來，是因為平常評審用的畫面也會顯示紅色刪除。但紅色不自帶責任歸屬。要解開這個誤會，只需要多寫一欄：比較以哪個快照為起點？如果工作分支還沒吸收主分支的最新提交，我們就預測兩點比較會出現那份退款說明，而以共同起點為基準的三點比較不會出現它。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>                         B：main，多 refund.txt
+                        /
+A：共同起點，只有 README
+                        \
+                         C：feature，多 export.txt
+
+兩個分支今天有何不同：          B → C
+功能分支自共同起點帶進什麼：    A → C
+</code></pre></figure>
+<h2>實驗設計</h2>
+<p>使用 Git Bash 或 macOS／Linux 的終端機，選一個空目錄開始。三個提交刻意使用不同檔名而不改同一行，這樣不用先處理重命名猜測或文字衝突，就能把比較基準看得很清楚。設定作者名稱只寫進當前練習倉庫，不會更動個人其他專案。建完後可以先看圖，再看檔案；如果你的圖不長得像上面那張，先不要急著解讀後面的輸出。</p>
+<pre tabindex="0"><code>mkdir diff-points-lab
+cd diff-points-lab
+git init -b main
+git config user.name &quot;Diff Lab&quot;
+git config user.email &quot;diff-lab@example.invalid&quot;
+printf &#x27;Store notes\n&#x27; &gt; README.txt
+git add README.txt
+git commit -m &quot;A: starting notes&quot;
+git branch feature
+printf &#x27;Refund window: 14 days\n&#x27; &gt; refund.txt
+git add refund.txt
+git commit -m &quot;B: refund notes&quot;
+git switch feature
+printf &#x27;Export shortcut: Ctrl+E\n&#x27; &gt; export.txt
+git add export.txt
+git commit -m &quot;C: export notes&quot;
+git log --all --graph --oneline --decorate
+</code></pre><p>先跑以下四條命令，保留各自的輸出，不要把結果混成同一欄。第二條拿掉兩點，只是換寫法。第四條把共同起點的計算明寫出來，方便在不確定方向時逐個核對參數。</p>
+<pre tabindex="0"><code>git diff --name-status main..feature
+git diff --name-status main feature
+git diff --name-status main...feature
+git diff --name-status &quot;$(git merge-base main feature)&quot; feature
+</code></pre><h2>結果與判讀</h2>
+<p>預期第一、第二條都包含兩個動作：新增匯出說明，刪除退款說明。第三和第四條應該只列出匯出說明。輸出前面的 A 代表加進右邊快照，D 代表在右邊快照沒有原來那份檔案。記得第三條比較的是「共同起點對功能分支」，不是「把兩個分支自共同起點分頭做過的事都列出來」。如果要看主分支自己走了什麼，得把比較方向反過來。</p>
+<figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>main..feature                  main...feature
+A  export.txt                  A  export.txt
+D  refund.txt
+</code></pre></figure>
+<p>現在做反證。把最後一個命令裡的左右分支交換，執行 <code>git diff --name-status feature...main</code>。預期只會看到新增退款說明。不會看到匯出說明先出現然後被刪掉，因為共同起點根本沒有那份檔案。這個結果直接排除「三點會把兩邊的改動取聯集」的解釋。如果讀者腦中仍然想不出左右的差別，先把分支名稱改念成「左邊用來決定起點，右邊是最後要看的快照」，比背三個點的形狀更有用。</p>
+<p>再做第二次反證，讓小周真的刪一份起點就有的檔案。在功能分支用 <code>git rm README.txt</code> 並提交，接著重跑三點比較。這回會同時看到新增匯出說明與刪除原始檔案。之前被排除的是「功能分支沒有拿到的主分支新檔」，並非所有刪除。若把三點濫用成只看新增，不但會漏看正當的刪除改動，也會把重要的維護問題藏起來。這個對照讓兩種紅色有了驗證方式：先問檔案是否早就在共同起點裡，再問右邊快照現在有沒有。</p>
+<h2>在評審現場怎麼用</h2>
+<p>接到被要求刪除一份你沒碰過的檔案時，不要先補一個空白同名檔案，也不要為了讓畫面變乾淨就忙著修改提交。先問評審比較用的是哪兩個名稱，是否都已拿到團隊要看的版本。分支名稱是會移動的標籤，昨天看到的主分支，不見得是今天抓下來的主分支。把兩個完整提交識別碼貼進討論，比只寫「我這邊看不到」更有幫助。若雙方看的是同一對提交，先貼短清單；接著只針對有爭議的那條路徑加上 <code>-- 檔名</code> 看詳細內容，別把整份差異輸出塞進對話。</p>
+<p>另一個常見需求則正好相反。假設你要把測試機從主分支切換成功能分支，想先知道哪些檔案在切換後會消失，這時我會選兩個端點的比較。評審作者的改動時，把共同起點放進問題裡；部署或核對成品時，把今天將要被互換的兩個快照放進問題裡。工具沒有一個模式「比較準」；精確程度取決於你是問過程還是問狀態。</p>
+<p>最後，別拿這篇的結論去猜其他 Git 子命令的同樣符號。這裡談的是差異如何選來源快照，並沒有挑出一串提交。歷史曾反覆交錯合併時，也可能有多個同樣合適的共同起點。遇到這種專案，可以先獨立列出所有共同起點，再跟團隊確認審查畫面用的是哪一個，而不是用本篇直線樣本替複雜歷史下結論。</p>
+<h2>留一個可以被推翻的結論</h2>
+<p>把實驗寫進團隊筆記時，可以留一張四欄表：問題、左端、右端、結果。表的第一列記主分支與功能分支的快照差異，第二列記共同起點到功能分支的變化，第三列記功能分支真的刪掉原始文件後的結果。這樣做的意義是讓別人能挑戰判斷，而不必挑戰你的記憶。例如有人指出退款說明其實已經被功能分支合進去了，就只要重找共同起點並檢查它是否含有那份檔案。證據改了，結論也應該改；不用硬維護第一次的描述。</p>
+<p>也可以把這張表改成日常評審的小習慣：先讀一遍簡短的檔名清單，圈出一條你沒想到的變化，再看那條路徑的舊版本與新版本。若只有檔名不同，再判斷內容是否一樣；若內容也變了，寫明實際差了哪幾行。這會比看紅線就叫作者改掉，少來回一整輪。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://git-scm.com/docs/git-diff">Git：git diff 的端點與三點表示法</a></li>
+<li><a href="https://git-scm.com/docs/git-merge-base">Git：git merge-base 如何找共同起點</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/one-variable-bench/"><small>上一篇</small>不同機器跑出不同時間，先別怪編譯器</a><a href="/series/artifact-manifest/"><small>下一篇</small>交接一份檔案時，順手交接它的指紋</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -4,6 +4,58 @@
 <meta property="og:title" content="重播是影片，還是一串指令？"><meta property="og:description" content="解釋輸入重播的好處，以及它何時會失去同步。"><meta property="og:url" content="https://npcmike.com/series/mod-replay-events/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 09 / 20 · 深讀</span></p><h1>重播是影片，還是一串指令？</h1><p class="summary">解釋輸入重播的好處，以及它何時會失去同步。</p><p>在自製拼圖遊戲裡，記錄「第 720 個固定更新：向左」比錄影更小，還能在運行中逐格查狀態。但所有會影響結果的資訊都要可重現，例如起始盤面、規則版本，以及隨機來源。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>起始盤面＋指令序列
-  ↓ 模擬
-  ↓ tick 300／600／900 狀態摘要</code></pre></figure><p>每隔幾百個 tick 存一份狀態摘要。重播結尾不同時，找第一個摘要不一致的位置，比從第 0 幀開始盯著畫面有效。狀態摘要要基於穩定排序的資料，不能包含每次啟動都不同的物件 ID。</p><h2>做一個三步重播，不用先寫完整錄影功能</h2><p>假設自製推箱子的起始圖如下：左到右四格分別是玩家、箱子、空格、終點。記錄檔不需要圖片，只要關卡 ID、規則版本、起始狀態（或對應的雜湊）與兩筆指令：tick 10 向右，tick 20 向右。跑完後箱子應到第四格、玩家在第三格。輸出最終位置之前，也可以印出 tick 10 的位置：第一步箱子在第三格，若此時就不對，問題不在第二步。</p><p>再做一個對照組：把新的規則改成第一步往右時只能移動玩家，不能推箱子。在新規則下重播舊檔，即使指令完全相同，結果也不會一致。因此入口要先核對規則版本。比起硬播後說「重播失敗」，顯示「這份重播使用規則 1，現在只支援規則 2」更有用。</p><h2>何時要改存完整狀態？</h2><p>若模擬跨裝置時一直出現些微差異，而重播的重點只在觀看，存定期快照通常比硬追求完全確定性合理。若目標是找出程式錯誤，則保留輸入和每個檢查點的摘要比較重要；先決定重播要回答哪種問題，再選資料格式。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-unity-config-assets/"><small>上一篇</small>Unity 的 ScriptableObject 適合存什麼？</a><a href="/series/mod-fixed-timestep/"><small>下一篇</small>幀率不同，為什麼同一段跳躍會走樣？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 09 / 20 · 深讀</span></p><h1>重播是影片，還是一串指令？</h1><p class="summary">解釋輸入重播的好處，以及它何時會失去同步。</p><h2>摘要</h2>
+<p>單機遊戲要分享一段三十秒的操作表現，可以存成影片、輸入紀錄或狀態快照。三者看似都叫「重播」，實際承諾不同。這篇做一個自製的二維練習場，讓小車在十格跑道上前進，將按鍵放在固定的模擬步中，再刻意調換輸入時間，驗證究竟可以從重播資料回答哪一類問題。</p>
+<h2>問題：你要看畫面，還是要重做一局？</h2>
+<p>如果目標是讓朋友看最後一圈如何甩尾，影片很方便。它不依賴遊戲引擎，播放器能開就能看。但若是要知道「上一圈到底在哪一步按下煞車」，從畫面只能猜，因為圖像未必足以辨別真實的輸入。輸入重播可以回答這一題，前提是遊戲知道每筆輸入在哪一個固定的步驟生效，也知道當時用了哪套規則。改了加速度或地圖，同一串按鍵不一定能開到原來的位置；要重播的是當時的規則，不是任意新版本都能懂的通用命令。</p>
+<p>快照則偏向另一種用途：每過一段時間把當前狀態存下來，以便快速跳到中間。光有快照，不一定知道中間按了什麼；若只存輸入，按下「跳到兩小時後」就可能需要先算兩小時的模擬步。大型作品會組合兩者。本文把影片排除在實作外，因為想驗的是按了什麼造成何種狀態，而不是某一格畫面能不能被錄下。</p>
+<h2>方法：給輸入一個清楚的位置</h2>
+<p>簡化世界只有位置和速度，單位用整數。每一個動作皆在模擬步開始時取用，先依該步輸入改速度，再把速度加到位置。用長度十格代表終點，所以版本資訊除了規則版號，也應能說明當時使用哪一條跑道。假如存檔只剩三行「右、右、煞車」而沒記錄中間隔幾步，第幾個按鍵放晚一步就會造成不同結果。圖把這件事情畫出來，免得將畫面幀率誤認為輸入生效的時間。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>孤立的輸入字串：加速 → 加速 → 煞車
+有步數的輸入：
+  第 0 步   第 1 步   第 2 步   第 3 步
+   加速      不變      加速      煞車
+    ↓         ↓         ↓         ↓
+   位置 1     位置 2    位置 4    位置 5
+</code></pre></figure>
+<p>以下是 Python 標準函式庫即可執行的測試模型。想練習的話只需貼到 <code>replay_toy.py</code>，完全不讀其他程式。先從第一份輸入跑一次，再把煞車從第三步提前到第二步，或把第一次加速延到第一步。為簡潔起見，這個格式每步只允許一個命令。若正式遊戲可以同一步左右鍵一起按，應另定義事件順序或將輸入表示成同一個時間點的完整按鍵狀態。</p>
+<pre tabindex="0"><code>def run(record):
+    if record[&quot;rule&quot;] != &quot;toy-race-v1&quot;:
+        raise ValueError(&quot;unknown replay rules&quot;)
+    x = speed = 0
+    trace = []
+    for tick in range(record[&quot;ticks&quot;]):
+        action = record[&quot;events&quot;].get(tick, &quot;hold&quot;)
+        if action == &quot;accelerate&quot;:
+            speed += 1
+        elif action == &quot;brake&quot;:
+            speed = max(0, speed - 1)
+        elif action != &quot;hold&quot;:
+            raise ValueError(f&quot;invalid action {action}&quot;)
+        x = min(10, x + speed)
+        trace.append((x, speed))
+    return trace
+
+replay = {&quot;rule&quot;: &quot;toy-race-v1&quot;, &quot;ticks&quot;: 4,
+          &quot;events&quot;: {0: &quot;accelerate&quot;, 2: &quot;accelerate&quot;, 3: &quot;brake&quot;}}
+assert run(replay) == [(1, 1), (2, 1), (4, 2), (5, 1)]
+shifted = {&quot;rule&quot;: &quot;toy-race-v1&quot;, &quot;ticks&quot;: 4,
+           &quot;events&quot;: {1: &quot;accelerate&quot;, 2: &quot;accelerate&quot;, 3: &quot;brake&quot;}}
+assert run(shifted) == [(0, 0), (1, 1), (3, 2), (4, 1)]
+print(run(replay), run(shifted))
+</code></pre><h2>判讀：從第一次不一樣的地方查起</h2>
+<p>驗收重播不能只看跑到終點沒有。假如兩份紀錄都達到十格，上半場可能已經走成不同的路線；到了終點，位置被固定上限夾住，想用最後一格找到差異反而會失敗。用步數從頭對照位置和速度，找第一筆不一樣的資料，比直接對最後一次截圖有用。上面的兩份紀錄在第零步就分歧，因為第二份當時尚未按加速，這個差異要比兩個結算畫面差一格更容易解釋。</p>
+<p>有了相同輸入，仍要約定開局狀態：跑道的版本、車輛初始數值、隨機數的來源和種子。種子只能讓遵守同一個呼叫順序的亂數產生器給出相同結果。如果遊戲把華麗粒子效果和路面障礙共用同一條亂數流，顯示設定不同就會讓障礙開始改位。對重播有影響的隨機選擇要與純呈現效果拆開。要測這點，可以在兩個畫面設定下打開同一份紀錄，比對障礙出現的步數及物理狀態，別只確認看起來很像。</p>
+<h2>從測試檔到發行格式</h2>
+<p>把 Python 字典換成 JSON 時，有一個容易被漏掉的小問題：物件鍵是字串，而範例裡的步數是整數。若照原樣解碼再用整數查表，就會找不到任何輸入。比較乾淨的設計是把事件寫成一列列的 <code>{&quot;tick&quot;: 2, &quot;action&quot;: &quot;accelerate&quot;}</code>，解析時要求步數為非負整數、動作是規則已知的值，並清楚處理同一步有兩筆的情況。驗收檔可以存一份事件刻意重複的格式，確定解析器先回報內容矛盾，而不是悄悄把前一筆丟掉。</p>
+<p>要增加快轉時，可以每隔若干步保存一筆位置、速度和必要的規則狀態。跳到第八十步，就讀最近且不晚於目標的快照，再從那裡套用剩下的輸入。切記快照所標的步數表示「第八十步之前」還是「第八十步之後」。最簡單的驗收是全程演算到第八十步一遍，另外從第七十步快照開始再演算一次，比較位置與速度是否一致。一旦其中一個版本把第七十步再重做一次，通常就在快照與輸入的交界出現第一筆差異。</p>
+<p>即使錄製者希望拿重播當作漏洞回報資料，也沒理由把玩家實名、資料夾位置、私訊和登入資訊一併存進去。除錯使用的資料量和格式需求應先寫清楚。若真的要分享，作者能在匯出視窗看到包含的欄位，再決定哪些可公開。簡潔的輸入紀錄有技術價值，也使團隊比較容易管理使用者可能不知道自己正在分享的內容。</p>
+<p>播放器還要知道何時停下來。檔案如果聲稱有極長的模擬記錄，開啟視窗時不要先嘗試把每一個狀態全部存進記憶體。可以讓播放器按段讀取，並在導入階段就告知玩家這份重播共有多少步、對應多少秒。短小的測試可以準備一份第二步就撞線的紀錄，檢查播放器是否能在標記終點後維持同一狀態，或者明確畫出結算而停播。重播檔停在最後一個輸入之後，也不必然表示最後一筆就是結算；跑車可能還在滑行。若格式只知道最後一次操作時間，就無法回答究竟要讓賽道演算到何時。把終點條件與輸入長度明寫在格式文件，讓修改遊戲和寫播放工具的人可以獨立測試。</p>
+<h2>結論</h2>
+<p>影片存下你看到的畫面，輸入和快照保存的是各自不同的操作證據。用固定步與明確版本寫資料，測試時從首次分歧開始看，切換畫面或快轉也用同一份規則驗證。這樣才能回答一段重播最值得回答的問題：當時到底做了哪一個動作，才會走到這裡。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/json.html">Python 文件：json</a></li>
+<li><a href="https://docs.godotengine.org/en/stable/tutorials/scripting/idle_and_physics_processing.html">Godot 文件：Idle and Physics Processing</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-unity-config-assets/"><small>上一篇</small>Unity 的 ScriptableObject 適合存什麼？</a><a href="/series/mod-fixed-timestep/"><small>下一篇</small>幀率不同，為什麼同一段跳躍會走樣？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

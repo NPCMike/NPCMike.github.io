@@ -4,5 +4,55 @@
 <meta property="og:title" content="最佳化後，為什麼函式像是消失了？"><meta property="og:description" content="原始碼行號、機器指令、除錯視窗函式名不一定一對一。"><meta property="og:url" content="https://npcmike.com/series/inline-missing-frames/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 04 / 20 · 短讀</span></p><h1>最佳化後，為什麼函式像是消失了？</h1><p class="summary">原始碼行號、機器指令、除錯視窗函式名不一定一對一。</p><p>有個只有一行的單位換算函式。開啟最佳化後，編譯器可能把乘法直接放在呼叫處；你仍能看到計算，卻未必看得到獨立的呼叫指令。除錯資訊若足夠，工具仍可能顯示邏輯上的內聯層。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>原始碼：A → B → C
-內聯後：A〔B 的一部分、C 的一部分〕</code></pre></figure><p>比對兩份自有程式的組語，一份關閉最佳化，一份保留日常最佳化設定。把有無實體函式與結果是否正確分開檢查，不要因為斷點落不到函式名就判定程式沒跑。</p><p>延伸閱讀：<a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Inline-Functions.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/stack-unwinding/"><small>上一篇</small>Call stack 是怎麼找回上一層的？</a><a href="/series/allocation-ownership/"><small>下一篇</small>同一塊記憶體，誰負責收尾？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 04 / 20 · 短讀</span></p><h1>最佳化後，為什麼函式像是消失了？</h1><p class="summary">原始碼行號、機器指令、除錯視窗函式名不一定一對一。</p><h2>摘要</h2>
+<p>你打開程式在產品環境中的符號紀錄，發現最熟悉的小函式不在名單上。程式卻算出正確結果，也沒有人刪除那段原始碼。哪裡出了差錯？可能哪裡都沒出錯：編譯器可以把函式裡的等價工作移到呼叫者，而不保留那次實體呼叫。本篇用一個把小件商品數量換算成包裝件數的範例，利用兩次編譯找出內嵌前後的證據。也會釐清另外兩種看起來很像的情形：函式從未參與輸出，以及源碼層的呼叫仍可由除錯資料顯示。</p>
+<h2>研究問題</h2>
+<p>當函式的名字、呼叫指令或堆疊框架少掉其中一項，有沒有一套順序能快速判斷它是否真的沒有執行？我們固定原始碼和一組輸入，只改與內嵌相關的做法；首先核對輸出是否一致，其次檢查在呼叫端的機器指令裡有沒有那一跳，最後查源碼行號能不能追到這段運算。重點不在比較哪一個檔比較小，而在用各自獨立的證據確認三件事：語意有沒有留下、呼叫還在不在、名字能不能被找出來。</p>
+<h2>背景：三個不同層次的「函式」</h2>
+<p>第一層是原始碼。函式名稱讓讀程式的人知道某組資料的角色，例如下面用 pack_total 表示把幾個等長小包再加一個封箱單位。第二層是機器程式碼，在這層，「有一個函式」通常意味著可辨認的位址範圍，以及至少一種方式把控制權交給它。第三層是除錯資料，它試圖建立編譯後位址與原始碼的對應，甚至能說明這一小段指令雖然在呼叫者裡，邏輯上卻是來自某個內嵌函式。</p>
+<p>編譯器展開函式時，不保證只是原封不動地把指令複製一次。把兩段源碼放到一起分析之後，一些從前需要反覆讀寫的值可以合併，分支也可能化簡。這就是為什麼逆向讀法不能依賴逐行相似度。一個很小的乘法可能被改寫成位址計算指令，處理器只使用那條指令所提供的加法與比例倍數，沒有真的把它當記憶體地址來讀。若你拿「有沒有看到乘法助記符」來判斷運算有沒有被做，容易得出錯誤結論。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>原始碼：包裝清單 → 計算每組總數 → 比對目標
+實體 A：呼叫者   → 跳入函式     → 返回後繼續
+實體 B：呼叫者   → 當場算總數   → 繼續
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>以下適合使用 Linux x86-64 的 GCC。欄位以無號整數運算，選的測試值都很小。以一個全域 volatile 值當作輸入，可以避免只有一個常數好推，導致整段計算從 main 消失。保留 piece_count 的讀取不是為了模擬多執行緒，也不表示 volatile 能用來做同步。這裡只是讓編譯器照語意讀取那個值，讓你有一條穩定的觀察線索。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+volatile unsigned piece_count = 5;
+
+#ifdef KEEP_CALL
+__attribute__((noinline, noclone))
+#endif
+static unsigned pack_total(unsigned n) { return n * 3u + 2u; }
+
+int main(void) {
+    unsigned items = piece_count;
+    printf(&quot;%u\n&quot;, pack_total(items));
+    return 0;
+}
+</code></pre><pre tabindex="0"><code>gcc -O2 -g -DKEEP_CALL packing.c -o packing-call
+gcc -O2 -g packing.c -o packing-inline
+./packing-call
+./packing-inline
+objdump -d --disassemble=main packing-call
+objdump -d --disassemble=main packing-inline
+</code></pre><p>先比較兩次輸出。手算五乘三加二為十七，因此預期兩份都印十七。再查看 main 的清單，找出讀取 piece_count 之後，準備傳給 printf 的數值從哪裡來。保留呼叫的版本中，小函式結果應透過返回值回到 main；另一版本中，算式可能直接出現在 main 的指令範圍。不要因為反組譯仍看到 call，就寫「沒有內嵌」：兩個版本都需要輸出，呼叫 printf 的那一跳不是本研究要找的。把清單中每一跳的目標逐一核對，而不是只看總共有幾個 call。</p>
+<p>也可以檢查兩個檔各自是否有 pack_total 的符號，但把它安排成第二條證據。符號表的名字消失，可以是實體函式無需輸出，也可能是採用去除符號的發佈流程所致。反向也一樣，若函式有其他尚未內嵌的呼叫位置、或者有人要取函式指標，完整函式可能仍在檔案裡，卻不代表眼前這個呼叫也是透過跳轉完成。這輪只在一個地方呼叫，所以輸出較好對照；遇到真實專案，要先把研究問題縮小到某一個呼叫點。</p>
+<h2>結果怎麼判讀</h2>
+<p>筆者已用本機 GCC C++ 編譯器建置原始碼確認輸出十七。該次確認只測返回的資料，不用來聲稱已經比對兩份最佳化組合清單。</p>
+<p>預期可以得到下面兩列。它們是用源碼和編譯選項制定的檢查目標，是否成立要看你實際取得的清單；不能拿表格代替觀察。要是兩份都留下呼叫，記下 GCC 版本和設定，接著把編譯產物的來源檔路徑與日期核對一遍。有時只是打開了舊檔；有時編譯器有別的決策，不必硬把結果解釋成教科書的樣子。</p>
+<figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>保留呼叫：讀值 → 呼叫 pack_total → 可交給 printf 的整數 → 輸出
+允許內嵌：讀值 → 直接算出整數   → 可交給 printf 的整數 → 輸出
+</code></pre></figure>
+<p>補做一次練習：先把初值五改為六，重建兩個檔，手算新結果是二十。核對讀取與輸出都有跟著變，再把兩邊呼叫端的片段裁成短小摘錄，將你認為對應乘三、加二的運算標出來。若其中一份把兩個算式合成一條計算較複雜的指令，請寫出運算式來解釋，不用硬找兩行指令。這份筆記是否好用，要看別人只拿到清單和你的預期輸入，能不能在不相信函式命名的情況下驗算出同一結果。</p>
+<h2>如何區分相似現象</h2>
+<p>最容易混淆的是尾端呼叫：若函式最後一件事就是回傳另一個函式的結果，編譯器有時將較外層的尾端工作改成直接跳轉，另一個函式依然是在自己的位置執行。內嵌則可能把算式留在呼叫端，連那次對該函式的跳轉都沒有。前者看上一層的返回路徑，後者追運算的歸屬。遇到名字不見而不確定是哪一種時，直接對照程式計數器落點和呼叫指令，比從堆疊畫面猜測更有效。</p>
+<p>另外，若用帶除錯資訊的程式，在源碼視角看到一個內嵌函式的框架，不代表處理器真的跳過去又跳回來。工具可以根據對應資訊合成一個有名稱的邏輯層，好讓逐步操作接近源碼閱讀習慣。交接崩潰調查時，寫明「這一層是除錯器顯示的內嵌位置」或「此處確有實體呼叫」，這比泛稱某函式在堆疊裡準確。拿到新版本的程式時，保留完整編譯設定、檔案版本與符號身分，才看得出多掉的一層到底是行為真的變了，還是呈現資訊改變。</p>
+<h2>當你要重查別人的紀錄</h2>
+<p>請保留同一份建置的原始檔、組合片段與實際輸出，不要將兩次編譯得到的絕對位址混在同一欄；重新載入後，就算位址不同，資料值與運算歸屬仍可用來核對。若只收到一張沒有檔名與呼叫點的截圖，最有效的追問是「這段在追哪個輸入，最後的值交給誰」。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html">GCC Optimize Options：Inlining</a></li>
+<li><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Inline-Functions.html">GNU GDB：Inline Functions</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/stack-unwinding/"><small>上一篇</small>Call stack 是怎麼找回上一層的？</a><a href="/series/allocation-ownership/"><small>下一篇</small>同一塊記憶體，誰負責收尾？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

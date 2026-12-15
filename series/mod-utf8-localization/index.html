@@ -4,7 +4,48 @@
 <meta property="og:title" content="把文字換成繁中後，為什麼會出現方框？"><meta property="og:description" content="分辨編碼、字型字形和排版三種問題。"><meta property="og:url" content="https://npcmike.com/series/mod-utf8-localization/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 11 / 20 · 短讀</span></p><h1>把文字換成繁中後，為什麼會出現方框？</h1><p class="summary">分辨編碼、字型字形和排版三種問題。</p><p>先分辨是文字壞了，還是字型沒那個字。UI 顯示一排方框時，用已知能顯示繁中的字型做對照；若檔案讀到的是亂碼，先查讀取器是否按 UTF-8 解碼。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>UTF-8 資料
-  ↓ 解碼
-  ↓ 字型回退
-  ↓ 換行／排版</code></pre></figure><p>顯示出來後還得看版面。在測試頁放長句、括號、全形標點和中英混排，再縮到最窄畫面。不要把翻譯字典當作可執行腳本，插值只允許定義過的名字，例如 {count}。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-fixed-timestep/"><small>上一篇</small>幀率不同，為什麼同一段跳躍會走樣？</a><a href="/series/mod-scale-ninepatch/"><small>下一篇</small>按鈕拉長，為什麼圓角也跟著變胖？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 11 / 20 · 短讀</span></p><h1>把文字換成繁中後，為什麼會出現方框？</h1><p class="summary">分辨編碼、字型字形和排版三種問題。</p><h2>摘要</h2>
+<p>自己做的單機平台遊戲加入中文後，部分文字正常，另外幾個字變成空白方框。要判斷是文字檔編碼、字型缺字、介面截場，或翻譯找錯鍵，不能只靠截圖。本文從一份合成的按鈕翻譯檔出發，檢查實際被讀到的碼位，再在引擎中看字型和實際畫面，最後整理給翻譯與測試兩邊都能使用的回報方法。</p>
+<h2>問題：一個方框能代表幾件事？</h2>
+<p>眼睛看到一個方框，可能是輸入文字就包含正方形，可能是文字讀壞變成 Unicode 的替代字元，也可能是字元正確而字型沒有可顯示的字形。也有一種不是方框：按鈕只有固定寬度，看起來像尾巴不見了。若一張截圖橫跨四種問題，執行者很容易將所有字型換成大檔案，最後仍無法讓原本被截短的免責文字完整顯示。先建立狀態區分，修復時才不會用同一把工具碰不同層。</p>
+<p>還要分清楚文字內容和格式。翻譯人員通常應改的是顯示字串，不是遊戲內角色識別碼或程式拿來查資料庫的鍵。假設原本 <code>menu.mailbox</code> 顯示 Mailbox，翻譯更新後要顯示「置物箱」，仍保留相同的查詢鍵。若鍵改叫「置物箱」而遊戲仍找舊鍵，換一百種字型也沒有用。直覺上最容易把這種情況當字體選錯，因為畫面可能顯示測試用缺字符號，真相其實是沒有拿到正確的翻譯。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>翻譯鍵 → 檔案位元組 → 字串與 Unicode 碼位
+                      ↓
+字型與備援字型 → 文字整形、排版與字形 → 畫面
+</code></pre></figure>
+<h2>方法：先查資料，不先重存檔</h2>
+<p>在自己專案的測試目錄新增 <code>zh-Hant.json</code>。這份檔案用文字編輯器另存成 UTF-8，放入普通漢字、罕見漢字和一段含標點的繁中字串，外加長一點的說明。以下用三個游離的 UI 鍵模擬。刻意選一個稀有字，不是要求每款遊戲預設一定要支援全部 Unicode，而是要有一份能明確觀察備援字型行為的資料。</p>
+<pre tabindex="0"><code>{
+  &quot;menu.mailbox&quot;: &quot;開啟置物箱&quot;,
+  &quot;menu.name&quot;: &quot;𠮷日，阿龘&quot;,
+  &quot;menu.info&quot;: &quot;按下確認後，才會開始投遞。&quot;
+}
+</code></pre><p>把以下程式存成 <code>check_text.py</code>，用本機 Python 3 執行。兩份可能的狀態都會出現：遇到完全不合法的 UTF-8 時照實報錯；若本來有效的 UTF-8 已經包含替代字元，就顯示該碼位，不裝成字型一定有問題。用嚴格解碼也能避免在這個調查步驟把錯誤位元組自動換掉。</p>
+<pre tabindex="0"><code>import json
+from pathlib import Path
+
+raw = Path(&quot;zh-Hant.json&quot;).read_bytes()
+rows = json.loads(raw.decode(&quot;utf-8&quot;))
+for key in (&quot;menu.mailbox&quot;, &quot;menu.name&quot;, &quot;menu.info&quot;):
+    value = rows[key]
+    print(key, value)
+    print(&quot; &quot;.join(f&quot;U+{ord(ch):04X}&quot; for ch in value))
+    if &quot;\ufffd&quot; in value:
+        print(&quot;already contains replacement character&quot;)
+</code></pre><p>核對碼位比只靠終端機印字更可靠，因為終端機也有自己的字型。就算你的終端機把「𠮷」顯示成方框，只要第二列仍列出相應的碼位，程式並沒有把它解成方框。再用同一份資料在引擎裡放三行 Label，旁邊留一份固定英文字和預設中文來比較。先使用目前遊戲的字型，再切到有涵蓋這批字的字型；至少分別記下某個字「初始字型未顯示、換字型後顯示」以及另一個本來就能亮出來的字，避免把場景沒有刷新誤判成成功或失敗。</p>
+<h2>在引擎驗證：文字正確還不等於可讀</h2>
+<p>當常用字可讀、罕見字不行，而碼位檢查也通過，下一步才是查字型的備援鏈。每個引擎有自己的字型資產與備援設定；若字型被分割成幾種語系檔，遊戲發布包也要確實帶上會用到的那份。編輯器可以顯示某個字，而 Windows 發行版顯示方框，不代表使用者的系統缺少中文，可能是預覽用了開發機住著的其他字型，而遊戲沒把真正的備援字型打包。做正式驗收可以把發行包移到沒有裝開發用字型的測試環境再跑，不要只在自己的編輯器看一眼。</p>
+<p>光把可顯示的字塞進字庫仍不夠。英文按鈕可能特意只保留六個字母的位置，繁中句子反而需要兩行。把三個 Label 的容器調到手機窄版和桌面寬版，確認標點沒有飛到奇怪的地方、按鈕文字不與圖示重疊、字體放大後也不會把下一個按鈕推到看不見。畫面若只剩半個字，應查換行、截斷規則或容器空間，不要再回去讀碼位。對於直到玩家輸入名字才會遇到的字，可以在模組說明寫清楚目前採了哪套備援；重要的是畫面應有合適的降級方式，而不是拿別人的姓名猜一個看來相似的字替代。</p>
+<h2>驗收：給修錯的人一份小而夠用的紀錄</h2>
+<p>一次有效的回報至少包含翻譯鍵、遊戲或包的版本、對應的碼位和截圖。關鍵場景則再加上使用的字型名稱、相同文字在另一套字型的情況，以及是在桌面版還是窄版看到問題。這些資訊可以把「畫面是方框」收斂成確切任務：查翻譯資料是否從正確文件讀、查備援字型有沒有入包、或只改一個介面寬度。若是玩家名稱，截圖和回報不要包含不相關的個人資料，可改用自製字串只保留相同罕見字與標點，照樣能檢查同一個故障。</p>
+<p>最後替翻譯者留一份驗收小頁。頁面放三種字串：普通按鈕、較長說明句、包含罕字或組合字元的玩家代稱。每個字串至少在兩個畫面尺寸下看一次，若能再配一個放大字體選項更好。這張小頁不必收錄整款遊戲的對白，它的用途是每次換字型或修改行距之前，能快速檢查自己是不是把新的顯示問題帶進來；通過之後，再去看真正文字較長的關卡。</p>
+<p>字型問題修好之後，仍要回頭看翻譯字串的參數有沒有留下。例如「距離下一班還有 {minutes} 分鐘」在原語系帶命名參數，翻譯可能抄成全形大括號，畫面就原樣顯示出參數而不是數字。這與字型缺字一樣看似 Unicode，其實錯在模板契約。可以在翻譯導入時比對每個語系需要的參數名稱，在驗收小頁把分鐘數填成一和一百二十，確認都能完整顯示。這樣的測試也方便以後自由改語序；不必逼所有語言把數字放在同一個位置，只要各語系都用同一個名稱取到同一份數字即可。若有人新增不該存在的參數，應回報缺字以外的錯誤類別，讓翻譯者知道修的是模板，不必重做字型或改畫面。</p>
+<h2>結論</h2>
+<p>不要從方框直接跳到換字型。先定位查詢鍵、確認文字碼位，再看字形與排版，最後到真正的發行包檢查一次。這樣一位翻譯者、一位介面開發者和一位遊戲測試員都能對應到自己該看的證據，無須把所有錯誤當作一張外觀不一樣的截圖。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://www.unicode.org/charts/PDF/UFFF0.pdf">Unicode Consortium：替代字元 U+FFFD</a></li>
+<li><a href="https://docs.godotengine.org/en/stable/tutorials/i18n/internationalizing_games.html">Godot 文件：國際化遊戲</a></li>
+<li><a href="https://docs.unity3d.com/Packages/com.unity.textmeshpro@3.2/manual/FontAssetsFallback.html">Unity TextMesh Pro 文件：Fallback Font Assets</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-fixed-timestep/"><small>上一篇</small>幀率不同，為什麼同一段跳躍會走樣？</a><a href="/series/mod-scale-ninepatch/"><small>下一篇</small>按鈕拉長，為什麼圓角也跟著變胖？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

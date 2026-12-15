@@ -4,4 +4,47 @@
 <meta property="og:title" content="看見 NAME NOT FOUND，先別喊抓到 Bug"><meta property="og:description" content="用 Process Monitor 看懂一個正常的設定檔回退。"><meta property="og:url" content="https://npcmike.com/series/procmon-config-fallback/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 05 / 20 · 深讀</span></p><h1>看見 NAME NOT FOUND，先別喊抓到 Bug</h1><p class="summary">用 Process Monitor 看懂一個正常的設定檔回退。</p><p>自製程式先找使用者設定，失敗再用內建預設。Procmon 記下第一次找不到檔案，但程式啟動正常。孤立一筆失敗，常常只會誤判。</p><p>以同一次執行的 PID 篩選檔案操作，把前後事件留在一起。第一次找不到、第二次讀取成功，才是完整事件。測試可以分成有設定檔與沒有設定檔兩組，確認程式最後是否顯示預期值。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>讀個人設定 → 找不到 → 讀內建值 → 啟動完成</code></pre></figure><p>擷取可能含私有路徑或使用者名稱。分享前應把不必要欄位刪掉。<a href="https://learn.microsoft.com/en-us/sysinternals/downloads/procmon">Microsoft Process Monitor</a></p><h2>用一個正常例子校正你的判斷</h2><p>先為自己的範例程式準備兩次執行。A 組在空白測試目錄啟動，畫面應顯示預設語言；B 組放進內容合法的設定檔，畫面應切換到指定語言。每次關閉再重新啟動，不要直接使用上回仍在執行的程序。可在紙上記下兩個執行時刻，方便回到追蹤檔定位。</p><p>A 組可能先看到使用者路徑的 <code>NAME NOT FOUND</code>，接著再看到內建設定的有效讀取。B 組則可能少了那筆失敗，並且出現對測試檔的成功讀取。關鍵是把記錄與畫面對齊：如果 B 組讀了自己的設定卻仍顯示預設值，待查範圍就從「有沒有找到檔案」改成「是否正確解析或套用」。檔案操作成功不等於畫面一定採用它。</p><p>分享時可摘錄包含事件順序、操作與結果的幾列，並把本機使用者路徑換成一致的代號。保留原本同一路徑的關聯，不要隨機把每一列改成不同名字，否則隊友看不出同一個檔案是否被找了兩次。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/artifact-manifest/"><small>上一篇</small>交接一份檔案時，順手交接它的指紋</a><a href="/series/etw-pipeline/"><small>下一篇</small>ETW 的三個角色：誰說話、誰收音、誰看報表</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 05 / 20 · 深讀</span></p><h1>看見 NAME NOT FOUND，先別喊抓到 Bug</h1><p class="summary">用 Process Monitor 看懂一個正常的設定檔回退。</p><h2>摘要</h2>
+<p>Process Monitor 滿畫面都是檔案與登錄事件。你輸入程式名稱，看見靠近出問題時刻有一條 <code>NAME NOT FOUND</code>；這條紅字是不是罪魁禍首？本篇用一個自己寫的小工具，先讓它嘗試讀取使用者設定，沒有找到再讀預設設定。第一輪故意不放使用者設定，但預設設定讀得出來；第二輪則把兩份都拿掉。這樣你能看到相同事件如何出現在成功與失敗兩條路上，而不必對著真實程式的幾千筆紀錄碰運氣。</p>
+<h2>問題：作業系統只知道這一次查找的結果</h2>
+<p>某個程式對某個路徑提出查找，系統回答沒有找到。這一句話明白交代了物件不存在於當時的查找位置，卻沒回答什麼都沒找到之後程式會做什麼。有些工具把個人設定視為需要存在；有些則把它看成可選。前者打不開會終止，後者到下一條路徑找共同設定，什麼都沒找到時甚至可以使用內建值。你需要看後面一點，才能回答某條事件是不是與故障有關。</p>
+<p>思考這個題目時，我建議把畫面視為兩層資料：一層是每一次小操作的回應，另一層是整個功能最後成不成功。像餐廳訂位，打給第一家問到客滿，只說明那家沒有位置，不是你今晚一定沒飯吃。程式也會嘗試備案。若硬把每一筆未找到都當成錯誤，就會在完全能運作的程式中誤認出很多問題；反過來，若覺得所有未找到都正常，你也可能漏掉最後一條備案失敗的關鍵。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>嘗試個人設定
+ ├─讀到：使用個人設定結束
+ └─沒找到：嘗試讀預設
+            ├─讀到：仍算成功
+            └─沒找到：這次才真的缺設定
+</code></pre></figure>
+<h2>方法：同樣的第一步，不同的收尾</h2>
+<p>準備 Windows、Python 3，以及 Microsoft Sysinternals 的 Process Monitor。建立一個新的練習資料夾，將下列程式存成 <code>pick_config.py</code>。再新增一份文字檔 <code>default.cfg</code>，只放一個好辨識的值，例如 <code>theme=blue</code>。不要建立 <code>personal.cfg</code>。程式會依固定位置以 UTF-8 打開兩個檔案，逐條在終端印它的選擇；因此你既可看系統事件，也有一個自己的功能層記錄。</p>
+<pre tabindex="0"><code>from pathlib import Path
+
+root = Path(__file__).resolve().parent
+for name in (&quot;personal.cfg&quot;, &quot;default.cfg&quot;):
+    try:
+        value = (root / name).read_text(encoding=&quot;utf-8&quot;).strip()
+    except FileNotFoundError:
+        print(f&quot;absent: {name}&quot;)
+        continue
+    print(f&quot;selected: {name} =&gt; {value}&quot;)
+    break
+else:
+    print(&quot;no settings found&quot;)
+    raise SystemExit(1)
+</code></pre><p>打開 Process Monitor 後，可先清空已收錄的舊事件，開始擷取，再從這個練習資料夾跑 <code>python pick_config.py</code>。只需觀察這兩個檔名，最直接的方法是在篩選器只納入練習資料夾路徑前綴，看得到之後再把檔案系統以外的類別暫時收起來。想用程式名稱時，先看你的 Python 真正執行時畫面顯示的程序名稱；它不一定是終端指令裡打的名字。等指令返回後停止擷取，避免後續無關事件把這兩段埋掉。第二輪把預設檔暫時改名，在同一位置跑一次，保留兩次各自的終端結果和事件清單。</p>
+<h2>結果與判讀</h2>
+<p>預期第一輪終端先說個人設定不存在，隨後說用預設設定；使用者功能成功。系統事件則是個人設定的嘗試找不到，後續對預設檔的打開與讀取能成功。第二輪同樣在個人設定看到找不到，預設路徑也找不到，終端印出沒有設定並以非零結束。這兩份系統事件的第一段一樣，但後面完全不同。實際工具版本、底層查詢與路徑解析方式不同時，顯示的操作名稱或找不到的種類可能不只一個；這個練習只要求你從路徑、順序和終端結果確認走的是哪條邏輯，不以某一個固定事件名作為捷徑。</p>
+<p>還可做第三組證據：在原先位置恢復預設檔，再新建有不同值的個人設定。程式此時不需讀到預設檔；如果 Process Monitor 清單仍充滿含有該檔名的事件，先確認是否混入檔案總管、編輯器或上一輪的紀錄。可以把相同檔案的事件再依程序識別篩一次，並在每輪只保留必要的時間段。別把別的程式剛好讀同一個檔案的活動推定為此程式採用了第二份設定。</p>
+<h2>實際遇到一個程式失敗時</h2>
+<p>帶回真實排查，我會先在事件附近留三種證據：出問題的操作與時刻、哪個程序先查哪個路徑、最後畫面說什麼。當畫面出現缺設定的明確提示，連著發現兩個候選都找不到，才值得到安裝或部署流程查這兩份檔案應在哪裡生成。若畫面仍然正常，可先把這筆候選未命中記為正常尋路，不必進一步改系統設定。最好能找一輪本來正常的流程來比，分出每次都有的噪音，才比較容易看到失敗獨有的事件。</p>
+<p>另外兩種畫面不應混成這篇的結論。程式被拒絕打開是存取權問題的線索，不等於檔案不存在；檔案確實讀得到但內容剖析失敗，也不會因為系統顯示成功就變成設定正確。維護筆記用動詞分開：在何處找、是否開到、讀出哪些資料、最後選哪份。這幾步分開後，下一位接手的人就能依證據選擇核對路徑、讀權限或內容，比拿一張滿是紅字的畫面請他找「可疑項目」省力。</p>
+<p>交接前做個小測驗：遮住 Process Monitor 結果，只給同事終端輸出，請他先畫出可能的流程；再把事件清單攤開找哪個動作能支持或推翻它。若有一份畫面沒法確定是否來自整理過的舊檔，把這個疑點留著，回新目錄重跑兩輪。你交出的不是一張工具截圖，而是兩套互相核對的資料與一個明確的判讀。下回看到同樣的紅字，就知道該往下一步追，而不是把顏色當成答案。</p>
+<h2>哪些紀錄值得整理進報告</h2>
+<p>假設正式軟體有十個候選路徑，畫面只容得下三筆。我會把第一個候選的結果、後來真正選中的路徑，以及功能回應分成三列。若沒有被選中的項目，就改記最後試了哪條、最後輸出了什麼。把各輪的測試資料一併列上，比如「個人設定不存在，預設檔刻意保留」和「兩份都沒有」，能讓旁人知道兩份截圖不是在不明條件下隨手抓的。畫箭頭時靠的是同一個程序與這次操作的位置，不是僅憑事件彼此接近就把兩件事連成因果。</p>
+<p>實作這題還有一個好習慣：倒推什麼資料會讓你改口。如果你說真正問題是預設設定不見了，那麼只補一份正確預設檔，不改電腦其他東西，程式應該能走通。若補齊後依然不行，下一輪要看的是程式找到的路徑有沒有對上，或讀入的內容能否解釋。這個判準比無目的地更動很多東西安全，也比較能把結果寫回給其他工程師。輸出不符合預期的那一輪不要刪掉；它提供的是哪個解釋仍不足，而不是實驗白做了。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/en-us/sysinternals/downloads/procmon">Microsoft Sysinternals：Process Monitor</a></li>
+<li><a href="https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-">Microsoft：Windows 系統錯誤碼</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/artifact-manifest/"><small>上一篇</small>交接一份檔案時，順手交接它的指紋</a><a href="/series/etw-pipeline/"><small>下一篇</small>ETW 的三個角色：誰說話、誰收音、誰看報表</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

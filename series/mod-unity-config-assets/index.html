@@ -4,4 +4,67 @@
 <meta property="og:title" content="Unity 的 ScriptableObject 適合存什麼？"><meta property="og:description" content="用自製關卡解釋固定設定和進行中狀態的差異。"><meta property="og:url" content="https://npcmike.com/series/mod-unity-config-assets/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 08 / 20 · 短讀</span></p><h1>Unity 的 ScriptableObject 適合存什麼？</h1><p class="summary">用自製關卡解釋固定設定和進行中狀態的差異。</p><p>兩種敵人在專案裡各有一份設定資產，保存最大血量和移動速度。關卡生成三隻同種敵人時，都可讀同一份設定，但目前血量必須是每隻敵人的執行期狀態。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>共用敵人設定（最大 HP=10）→ A HP=7／B HP=10／C HP=10</code></pre></figure><p>可以用毛毛蟲測：牠們初始都是 10 HP，只打第一隻，數字應該是 7、10、10。若三隻一起變 7，先檢查你是不是把共用的設定資產誤當成了個體狀態。</p><p><a href="https://docs.unity3d.com/Manual/class-ScriptableObject.html">官方延伸閱讀</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-godot-signals/"><small>上一篇</small>Godot 的按鈕不必認識整個遊戲</a><a href="/series/mod-replay-events/"><small>下一篇</small>重播是影片，還是一串指令？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 08 / 20 · 短讀</span></p><h1>Unity 的 ScriptableObject 適合存什麼？</h1><p class="summary">用自製關卡解釋固定設定和進行中狀態的差異。</p><h2>摘要</h2>
+<p>兩名角色都用同一把木劍，場景出了一個奇怪的狀況：其中一人攻擊幾次，另一人的劍也變鈍。這篇在自製 Unity 練習場拆解資產、執行期狀態和存檔之間的分工。用一份 ScriptableObject 保存木劍的預設值，讓每個角色擁有各自的當下耐久，再設計三個驗收案例，檢查設定是共享的，變動則各自保存。</p>
+<h2>問題：同一個資產看起來像複製了兩份</h2>
+<p>設計師把同一個木劍資產拖到兩個角色身上，畫面分別出現兩把木劍。但兩個角色參考的設定可以指向同一個 ScriptableObject，不會因為畫面上有兩個物件就自動產生兩份資料。共用的好處是一次改預設攻擊值，兩個角色就能使用同一套物品定義。缺點是如果你把某個角色目前的耐久寫回那份資產，另一位持有者也會讀到同一個變更。問題不是要放棄共享，而是先決定哪些內容應該共享。</p>
+<p>資料分成三類。木劍的顯示名、基礎攻擊力、全新時的耐久，屬於設計設定；甲的木劍目前還有多少耐久，屬於執行期狀態；退出後要記住甲手上這一把磨損到哪裡，屬於存檔。把三種內容都填到同一個資產，自然無法清楚交代哪次修改需要持續保存。真正要放進檔案的是角色實例的值和可識別是哪個劍種的資料，不是把編輯器資產整份複製進玩家存檔。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>WoodSword 設定（共用）：開始耐久 10
+         ├── 甲手上的木劍實例：目前 10 → 9
+         └── 乙手上的木劍實例：目前 10
+存檔各記：物品識別碼 + 實例識別碼 + 目前耐久
+</code></pre></figure>
+<h2>實作：從資產讀一次初始數據，保存實例的值</h2>
+<p>在一個新 Unity 專案建立以下兩支 C# 腳本，檔名分別為 <code>WeaponSpec.cs</code> 和 <code>WeaponState.cs</code>。第一支定義資產能填什麼；第二支接到每個角色時讀入初始耐久，執行中改的是自己的欄位。為了把焦點放在資料模型，範例只用單一 Attack 呼叫，不需要戰鬥、網路或儲存服務。</p>
+<pre tabindex="0"><code>using UnityEngine;
+
+[CreateAssetMenu(menuName = &quot;Toy/Weapon Spec&quot;)]
+public class WeaponSpec : ScriptableObject
+{
+    [SerializeField] private string itemId = &quot;wood-sword&quot;;
+    [SerializeField] private int baseDamage = 8;
+    [SerializeField] private int startingDurability = 10;
+
+    public string ItemId =&gt; itemId;
+    public int BaseDamage =&gt; baseDamage;
+    public int StartingDurability =&gt; Mathf.Max(1, startingDurability);
+}
+</code></pre><pre tabindex="0"><code>using UnityEngine;
+
+public class WeaponState : MonoBehaviour
+{
+    [SerializeField] private WeaponSpec spec;
+    public int Durability { get; private set; }
+
+    private void Awake()
+    {
+        Durability = spec ? spec.StartingDurability : 0;
+    }
+
+    public int Attack()
+    {
+        if (!spec || Durability &lt;= 0) return 0;
+        Durability--;
+        Debug.Log($&quot;{gameObject.name}/{spec.ItemId}: {Durability}&quot;);
+        return spec.BaseDamage;
+    }
+}
+</code></pre><p>在 Project 面板建立 <code>Toy → Weapon Spec</code> 資產，取名 WoodSword。把 WeaponState 各掛到兩個自製 GameObject，拖入同一個 WoodSword，並各接一個本地按鈕到其 Attack 方法。若團隊採用不接受帶回傳值方法的按鈕綁定方式，可加一個 <code>public void AttackFromButton() { Attack(); }</code> 再由按鈕呼叫。第一次按甲的按鈕，預期日誌剩九；再按一次甲，預期剩八；此時第一次按乙，預期乙仍從十扣成九。這份教學沒有啟動 Unity 編輯器實跑，數字是依程式路徑推算，適合讀者在自己的環境核對。</p>
+<h2>驗收：哪種資料應該跨場景，哪種不應該？</h2>
+<p>另一個測試需要先結束 Play Mode，再改資產預設耐久為十二，重新進入場景。兩個角色的初始耐久應一起變成十二，因為設定確實是共用的；個別扣耐久仍各自扣減。不要在 Play Mode 裡改資產預設，再以那一次結果決定長期資料會不會保存。編輯器中的資產、場景元件和執行檔的持久化方法各不相同，正式存檔要走自己的儲存流程。以這個例子來說，最簡單的讀檔測試應明確寫下甲有七、乙有九，兩個角色重建後再分別經由讀取流程賦值，不能僅靠 Awake 的預設值期待自然還原。</p>
+<p>別讓場景重新載入時總是回到初始耐久。上述 <code>Awake</code> 明確表示這是新建的練習場角色。正式專案裡可以讓新物品從資產建立，讀檔後的物品則從存檔初始化；兩種情境各自安排一次初始化，避免讀進去的七又馬上被 Awake 設成十。生命週期的錯誤特別容易出現在切場景和重生，因為一般測試只按了一次攻擊沒有觸發物件重建。在同一個關卡建兩個角色只是第一步；離場後再回來，才能檢查資料的預期壽命。</p>
+<h2>判讀：資產版本升級和實例數值升級是兩道工作</h2>
+<p>玩家舊檔顯示當下耐久十三，新平衡把這類木劍最大耐久改成十。應該保留十三、把它夾到十，還是按比例保留磨損程度？三者都需要產品選擇。如果要按比例，需要知道舊的最大值和取整規則，否則沒有足夠資料判斷磨損比例。把這條規則寫進搬遷測試，用舊最大值二十、剩十三，以及新最大值十的例子核對一次。讀檔和升級的工作就不會偷偷夾在畫面的文字更新裡，日後要調整平衡也能明確找到該改哪個環節。</p>
+<p>若希望腳本資產在專案中更容易維護，先要求每個物品有穩定且唯一的識別碼。名稱拿來給玩家看，可以改叫「木柄訓練劍」，不應當成存檔對照鍵。兩把同種木劍則另給不同實例識別碼，免得搬到背包時互相覆蓋。一個簡單測試是拿兩把同種劍，讓第一把磨損，存檔退出後檢查兩筆耐久不一樣。若載回兩把都變成同一個數值，先查存檔是不是以同一個物品種類鍵把兩筆資料合併，別懷疑 ScriptableObject 本身無法共享。</p>
+<h2>把設計錯誤顯示在作品裡</h2>
+<p>範例沒有設定資產時會回傳零傷害，避免把空參考當成遊戲規則。然而正式製作時，只回傳零很容易讓美術人員誤以為木劍就是一把道具裝飾。可以在編輯階段對沒有綁資產的角色標示缺項，進到練習場也顯示「此武器尚未設定」，比對照深處的日誌更有效率。測試時刻意建立第三名沒綁資產的角色，確認他不造成崩潰，也不會顯示成可以正常戰鬥；這個情境常在複製場景或更換角色模板時遇到。</p>
+<p>同理，若資料表讓設計師填負傷害或大於作品允許的最大耐久，不要期待每一個武器實例在啟動時各自決定拉回到多少。資產檢查器可以先顯示不合規的值，讓設計師知道應修改哪份設定；執行期再保留明確預設或拒絕載入，兩層避免同一份錯誤被默默帶進許多場景。圖形編輯器可以提供滑桿，但仍該檢查由腳本批次建立的同類資產，因為不是所有資料都來自那支滑桿。</p>
+<p>下次規則改為「耐久五以下會出現鈍刃圖示」，也可以特意讓甲降到四、乙停在九，確認 UI 是從兩個武器元件讀狀態，而不是從共用資產推測。若兩把劍一起顯示鈍化，至少知道問題在畫面綁錯資料來源，不用再檢查十幾個關於物理或動畫的設定。</p>
+<h2>結論</h2>
+<p>共用設定是資產的優勢，會變的值則放在實例。將來要跨場景或重開遊戲，再把該留的值和識別碼放進存檔。當一把木劍被兩個角色使用，拿一個共用資產和兩個獨立實例測一次，比看一頁原則更容易發現資料的所有權錯在哪裡。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.unity3d.com/Manual/class-ScriptableObject.html">Unity Manual：ScriptableObject</a></li>
+<li><a href="https://docs.unity3d.com/ScriptReference/MonoBehaviour.Awake.html">Unity Scripting API：MonoBehaviour.Awake</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-godot-signals/"><small>上一篇</small>Godot 的按鈕不必認識整個遊戲</a><a href="/series/mod-replay-events/"><small>下一篇</small>重播是影片，還是一串指令？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

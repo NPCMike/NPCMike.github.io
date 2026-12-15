@@ -4,4 +4,39 @@
 <meta property="og:title" content="Wasm 的匯出名字怎麼對到函式本體？"><meta property="og:description" content="自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。"><meta property="og:url" content="https://npcmike.com/series/reverse-wasm-function-indices/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 16 / 20 · 短讀</span></p><h1>Wasm 的匯出名字怎麼對到函式本體？</h1><p class="summary">自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>匯出 greet → 函式索引 → 匯入／定義</code></pre></figure><p>自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。若前面先匯入一個函式，索引就和 Code section 的本體順序不同，因為匯入函式沒有在這裡附本體。分析時先抄出索引表並標註哪些由外部供應，再找對應指令。</p><p><a href="https://webassembly.github.io/spec/core/binary/modules.html">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-synthetic-records/"><small>上一篇</small>只有一份二進位資料，怎麼猜欄位又不自欺？</a><a href="/series/reverse-managed-native/"><small>下一篇</small>從 C# 跳去原生 DLL，交界最容易漏掉什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 16 / 20 · 短讀</span></p><h1>Wasm 的匯出名字怎麼對到函式本體？</h1><p class="summary">自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。</p><h2>摘要</h2>
+<p>拿一個 WebAssembly 模組去看匯出一覽，會看到函式名稱和索引；切到程式碼區段，卻只看到模組自身定義的函式。兩處出現的「第一個」不見得是同一件事。本文用一個包含一個外部輸入與兩個內部函式的小模型，跟著匯出名稱找到對應的函式索引、型別與函式體，最後再添加一筆不屬於函式的匯入做對照。練習重點是始終標明用哪一種索引，而不是把所有數字放到同一排任意加減。</p>
+<h2>背景：先分出三張清單</h2>
+<p>匯出清單用名字找東西。它告訴宿主，模組把某個名字連到一種實體與索引。函式索引空間則依序包含匯入的函式和模組定義的函式。至於 Code 區段，其內容只提供這個模組自己定義的函式體，不需要為外部提供的函式留空殼。這三張清單可以關聯，卻不能忽略各自的範圍。</p>
+<p>另有一張型別清單。多個函式可共用一個參數與返回值相同的型別，故它的索引不是函式的順位。如果你在某個工具畫面看見「type 0」，它可能意味著適用第一項函式簽章，而不是程式要呼叫全模組的第零號函式。不明白該欄位用途時先看欄名、型別與所在區段，別只把數字抄下來。整篇以整數函式作例，沒有用函式表的間接呼叫，也不混入新的型別提案。</p>
+<h2>操作步驟：從匯出名字往回對照</h2>
+<p>建立一個簡化模組。其中外部目前提供一個名叫 read 的函式，不帶參數、回傳一個整數。模組定義函式 double，它拿整數乘二；另一個函式 run 呼叫 read，再把結果交給 double。只有 run 以名稱 answer 匯出。安排順序為先定義 double、再 run，這樣就能清楚看到匯出名、函式索引以及本地函式體順位的差異。</p>
+<pre tabindex="0"><code>(module
+  (import &quot;env&quot; &quot;read&quot; (func $read (result i32)))
+  (func $double (param i32) (result i32)
+    local.get 0
+    i32.const 2
+    i32.mul)
+  (func $run (result i32)
+    call $read
+    call $double)
+  (export &quot;answer&quot; (func $run)))
+</code></pre><p>第一步只列函式索引空間。外部 read 是索引零，自定義 double 是索引一，run 是索引二。第二步畫 Code 區段，它只有兩條，本地函式體零屬於 double，一號屬於 run。第三步看 Export 區段，只要找到 answer 是函式匯出，便可沿函式索引二找到 run，再按匯入函式計數推到本地函式體一。這個例子的重點是索引二不是檔案地址、不是第二列輸出，也不是第零個名字的排序結果。每次記索引前加上它所屬的清單名稱，就能避免日後看到相同數字時還要猜用途。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>匯出名稱 answer ─→ 函式索引 2 ─→ 本地函式體 1
+全模組函式：      0 read（匯入）  1 double   2 run
+模組自有函式體：                 0 double   1 run
+</code></pre></figure>
+<p>有 WABT 工具時，可把文字存成 sample.wat，然後使用 wat2wasm sample.wat -o sample.wasm，再執行 wasm-objdump -x sample.wasm 查看區段詳情。熟悉文字格式的讀者也可看反組譯輸出，核對 run 的兩條呼叫指令。本文描述的是應觀察的關係，而不是提供某一次工具輸出的固定地址。工具可能不輸出你在文字格式用的名稱，有的名稱要依賴額外的名稱區段；找不到 double 的熟悉字母，仍可用索引和簽章把兩張表對照。</p>
+<h2>對照練習：哪些匯入會讓索引推移？</h2>
+<p>另外加一個全域變數匯入，但不要在模組裡實際讀它。先在紙上猜測：函式索引會不會整體後移？答案是不會，因為全域變數有自己的索引空間。反過來，若在 read 前加一個不使用的函式匯入，原本的 read 會從零變成一，兩個定義函式的全模組索引也同樣後移。Code 區段仍只含 double 和 run 兩個本地函式體，個別順序沒有變。這兩種修改都增加了一筆 Import，卻不會對每種索引產生相同影響。</p>
+<p>核對方式是一次只加一筆，先預測 Export 欄位的函式索引，然後看工具列出的數字。若你把所有匯入筆數一起用於換算，本地順位會在全域變數那次變動而算錯。讀者可為每個型別另寫一欄：函式一列、全域變數一列、記憶體與表則在本例沒有。這比讀到「匯入總數」後直接減一更實用。若日後加入記憶體，也不需要重背一份總表，只要維持每個索引空間的分隔。</p>
+<h2>結果怎麼判讀</h2>
+<p>名字和簽章經常讓人過度自信。answer 的名稱本身並不說明算式，run 的簽章只有返回一個整數；要知道它的值從何而來，需要追到 read 和 double。可以在紙上做一次行為推導：若外部 read 回三十，run 取得該值，再交給 double，最終為六十。若宿主改讓 read 返回五，預期十。這個比對說明外部實作即使沒有程式碼區段，仍可能是結果的必要部分。工具只看模組本體，不能描述宿主函式內部如何決定那個數字。</p>
+<p>反過來，沒有匯出的內部函式不等於完全用不到。本例 double 未匯出，卻被另一個本地函式呼叫。想整理研究範圍時，可以在同一張筆記分開標示「宿主看得到的名字」與「模組內部的通路」。如果目的只是在更動公開介面前找所有用途，要另外檢查呼叫端與其他資料引用；單憑索引表只能定位，不能直接完成業務判讀。</p>
+<h2>筆記格式</h2>
+<p>用三筆紀錄保留整個轉譯：answer 指向函式索引二；函式索引二扣除一個匯入函式，得到本地函式體一；本體依序取得外部輸入與做乘法。查檔時最好再標明模組的版本或哈希，因為重新連結後的全模組順位可能改變。不要把上次的數字直接貼到新版。哪怕兩份檔還使用相同的匯出字串，也應從各自的匯出表重新走一遍，確認是否仍套用原本的索引關係。只改一個匯入的對照，就是為了讓這種差異有簡單的檢查方式。</p>
+<p>如果自己在網頁上測宿主介面，應先確認匯入內容完整、實際回傳資料能對上簽章，再把輸出與推導值比對。遇到模組無法建立實例，不要先懷疑本地函式排序；先檢查缺的是哪項外部供應，或型別是否相容。這是另一條從載入到執行的證據鏈，不能用靜態索引沒有錯就跳過。</p>
+<p>還可以刪掉匯出紀錄再組一次。程式內部的兩個函式體仍可存在，工具只是無法以 answer 對外部提供入口。這項對照能讓讀者分辨模組有哪些程式碼，以及外部用什麼名字取得它們；失去匯出不表示該函式體一定從檔案消失。</p>
+<h2>參考文件</h2>
+<p><a href="https://webassembly.github.io/spec/core/">WebAssembly Core Specification</a> 的模組索引空間與二進位區段章節可核對匯入和本地函式的排列；<a href="https://github.com/WebAssembly/wabt">WABT 專案文件</a> 可查看文字與二進位的工具。把規格與這個三函式例子一起閱讀，比單獨背某版工具印出的行號更有用。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-synthetic-records/"><small>上一篇</small>只有一份二進位資料，怎麼猜欄位又不自欺？</a><a href="/series/reverse-managed-native/"><small>下一篇</small>從 C# 跳去原生 DLL，交界最容易漏掉什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

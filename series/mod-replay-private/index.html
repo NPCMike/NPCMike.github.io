@@ -4,7 +4,54 @@
 <meta property="og:title" content="分享遊戲重播前，先問它記了什麼"><meta property="og:description" content="治理自己的重播資料，避免無意中分享本機資訊。"><meta property="og:url" content="https://npcmike.com/series/mod-replay-private/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 19 / 20 · 短讀</span></p><h1>分享遊戲重播前，先問它記了什麼</h1><p class="summary">治理自己的重播資料，避免無意中分享本機資訊。</p><p>本機除錯記錄可能有路徑、玩家別名或內部資產 ID，但給朋友看的重播通常只需要關卡、規則版本和操作序列。分開「完整診斷」與「分享用匯出」，就不必每次靠人手刪資料。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>完整本機資料
-  ↓ 白名單欄位
-  ↓ 分享預覽
-  ↓ 最小重播檔</code></pre></figure><p>在樣本放一條假的使用者路徑和一個假名字，測試分享版中都找不到它們。較簡單的設計是以允許清單重新產生匯出物，而不是相信黑名單能猜遍所有敏感欄位。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-package-trust/"><small>上一篇</small>Mod 放上網之前，先說清楚它會做什麼</a><a href="/series/mod-disabled-default/"><small>下一篇</small>遊戲一開就閃退，怎麼知道是不是自己的 Mod？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 19 / 20 · 短讀</span></p><h1>分享遊戲重播前，先問它記了什麼</h1><p class="summary">治理自己的重播資料，避免無意中分享本機資訊。</p><h2>摘要</h2>
+<p>自己做的單機解謎遊戲允許把重播傳給朋友；作者後來發現測試資料裡還夾著存檔名稱、私人的文字備註和電腦資料夾位置。這篇從一份自製的事件紀錄建立「本機除錯」與「公開重播」兩條輸出，設計允許欄位、測試資料和查核畫面。目標是分享玩法所需的資訊，不把玩家沒打算分享的資料帶出去。</p>
+<h2>問題：匯出是分享精確選出的資料，還是整台電腦的影子？</h2>
+<p>遊戲重播要還原一段操作，通常需要使用哪個地圖版本、從哪個狀態開始、每一步按了什麼。原始除錯資料則會紀錄更多東西，例如當時開的是哪個本機檔案、調整參數的文字備註或錯誤堆疊。這些紀錄對作者查問題很方便，但分享玩法不需要知道它們。若把整份除錯匯出直接交給好友，玩家大概只是選了「讓朋友看到我怎麼走」，卻順手把電腦上取得素材的位置也給出去。功能名稱和實際行為不一致，往往比畫面中少掉一個濾鏡更令人不放心。</p>
+<p>連常見的玩家名稱也要仔細想。遊戲內名稱可能就是使用者真名；若畫面只要讓人分得出兩個角色，稱呼「玩家一」和「玩家二」通常夠用。若模組分享功能需要紀錄作者，可讓他在準備發行時主動填好署名。這是明確的創作資料，不是程式直接從家目錄或其他服務猜出來。就算測試者表示自己不在乎，設計也要假設別人可能對同一欄敏感，不能把測試者的一次同意套到所有未來資料上。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>本機測試資料：規則、操作、暫存細節
+                     ↓ 重新建立可分享的固定欄位
+獨立匯出檔：規則版本、固定場景、匿名操作
+</code></pre></figure>
+<h2>方法：允許清單比刪除幾個已知危險名稱穩</h2>
+<p>下面做一個只處理自製練習場的公開格式。不要在原資料上直接刪去幾個欄位然後轉成 JSON，因為下一版加了一欄私訊，舊的刪除清單根本不知道它存在。從空資料建立新物件，把需要的資料一格一格放進去。巢狀事件也如此，不能直接保留整份字典，否則最外層乾淨、裡面又帶有本機備註或自由輸入文字。這裡連場景名稱都使用已知的代號，不接受任意文字作為可公告的名稱。</p>
+<pre tabindex="0"><code>import json
+ALLOWED = {&quot;left&quot;, &quot;right&quot;, &quot;wait&quot;, &quot;place&quot;}
+WORLDS = {&quot;training-1&quot;, &quot;training-2&quot;}
+
+def public_replay(source):
+    if source[&quot;world&quot;] not in WORLDS:
+        raise ValueError(&quot;unknown training world&quot;)
+    out = {&quot;format&quot;: 1, &quot;world&quot;: source[&quot;world&quot;], &quot;events&quot;: []}
+    for event in source[&quot;events&quot;]:
+        tick, action = event[&quot;tick&quot;], event[&quot;action&quot;]
+        if type(tick) is not int or tick &lt; 0 or action not in ALLOWED:
+            raise ValueError(&quot;invalid input event&quot;)
+        out[&quot;events&quot;].append({&quot;tick&quot;: tick, &quot;action&quot;: action})
+    return out
+
+source = {&quot;world&quot;: &quot;training-1&quot;, &quot;local_path&quot;: &quot;sample-private-marker&quot;,
+          &quot;events&quot;: [{&quot;tick&quot;: 5, &quot;action&quot;: &quot;place&quot;, &quot;note&quot;: &quot;sample-secret-marker&quot;}]}
+exported = public_replay(source)
+assert exported == {&quot;format&quot;: 1, &quot;world&quot;: &quot;training-1&quot;,
+                    &quot;events&quot;: [{&quot;tick&quot;: 5, &quot;action&quot;: &quot;place&quot;}]}
+assert &quot;sample-private-marker&quot; not in json.dumps(exported)
+assert &quot;sample-secret-marker&quot; not in json.dumps(exported)
+print(json.dumps(exported))
+</code></pre><h2>實作步驟：測最深那格，而不只看第一眼</h2>
+<p>把範例存成 <code>public_replay.py</code>，執行後看輸出的 JSON，只有版本、場景和操作步數。先在上層加一格測試用的目錄，再到第一個事件加一則假筆記，兩者都不應出現在匯出。接著再做一項負案例：把動作從選單中存在的 <code>place</code> 換成任意文字或本機檔名，應回報事件無效，而非盡量轉成字符串送出去。對每項資料先明確定義何時該接受、何時該停下，兩個狀態都需要在實際導出的資料上核對。</p>
+<p>玩家可以在匯出前看到短清單，確認這份檔會帶多久的遊玩錄影或事件。匯出完成後應保留新檔的路徑與摘要，作為後續分享的來源；原始除錯檔仍留在本機。若「複製分享連結」與「上傳原始資料」的按鈕過於相像，測試員很容易按錯。將兩個動作的文字分開，並讓預覽顯示具體內容例如「四十步操作，不含顯示名稱與留言」。這種說法只有在程式的測試真的保證這些資料不進輸出時才應使用。</p>
+<h2>判讀：去掉姓名不代表這是匿名的</h2>
+<p>公開錄像或重播的操作仍可能呈現容易認出的生活資訊。比如可分享的文字是玩家在遊戲內自己命名的角色、聊天內容或好友帳號，即使把原設定欄位叫匿名，渲染到畫面上仍能被看見。分享影片還會捕捉到其他視窗的交談提示，這是與事件匯出不同的風險。書面說清楚這款重播究竟分享了事件資料、錄下完整畫面或兩者都有；做成兩個功能時，預覽的項目也不同，不用同一份清單亂套。</p>
+<p>若分享主要用來回報問題，測試者可以先照正式玩法重打一段最短的案例，用自製名字和固定場景代替原始個人紀錄。重播只拿需要的時間範圍，測試也可以更便宜。若某段問題只需要第一個事件到第四個事件即可呈現，匯出一個小片段往往比貼整份兩小時的遊戲記錄更好查。要在中途開始時，可以提供定義清楚的初始快照；這份快照也得重新採用允許清單，不能拿整個玩家資料庫來當快照。</p>
+<p>若網站要幫玩家上傳分享，先測「只匯出到本機」的路徑，不要在按下匯出後自動連網。傳輸服務上每個檔案的存放期限與刪除方式都要能查到，否則原先只是給同學看的檔可能永久留下。只要多人看得到，畫面應告知目前是本機、私下分享還是公開。這不是加一個通知彈窗就結束；需要確認選用私下模式時，拿未登入的瀏覽器確實不能看見內容。這篇程式只做離線小型測試，不宣稱完成任何分享網站的權限驗收。</p>
+<p>檔案名也要測。就算內容已完全匿名，若輸出建議檔名叫「某玩家真名與某城市的練習」，分享時仍把原本想藏掉的資訊帶回來。可以用固定前綴、地圖代號和不含個人資料的日期產生檔名；若玩家想再改名，再由玩家自行輸入。預覽分享時，把檔名和內部資料一起列，讓測試員知道這是哪個通道漏出的資訊。</p>
+<p>工作流程上還可以設置一個自製的測試標記，像是「不准出現在公開檔案的字串」，故意分別放進私密備註、巢狀事件和原本存檔名稱。每次修改匯出器重新輪測這些位置，檔案中看到該標記就讓測試失敗。這不是要表面上讓檔案不出現特定字串，而是避免之前請人移除的類型，下一版改寫包裝時又被整批複製回來。</p>
+<h2>結論</h2>
+<p>重播價值在留下玩家做了哪些操作，不在記下他在電腦上的全部痕跡。把公開匯出當成一份新的文件，空白開始，只填已定義好的內容。驗收時同時看外層、內層與畫面，讓第一次分享的玩家能在送出前理解自己即將交給別人的到底是什麼。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/json.html">Python 文件：json</a></li>
+<li><a href="https://www.w3.org/TR/privacy-principles/">W3C：Privacy Principles 與 Data Minimization</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-package-trust/"><small>上一篇</small>Mod 放上網之前，先說清楚它會做什麼</a><a href="/series/mod-disabled-default/"><small>下一篇</small>遊戲一開就閃退，怎麼知道是不是自己的 Mod？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

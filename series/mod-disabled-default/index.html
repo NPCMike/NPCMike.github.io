@@ -4,8 +4,48 @@
 <meta property="og:title" content="遊戲一開就閃退，怎麼知道是不是自己的 Mod？"><meta property="og:description" content="安全模式和逐步驗證可讓玩家不用重裝。"><meta property="og:url" content="https://npcmike.com/series/mod-disabled-default/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 20 / 20 · 短讀</span></p><h1>遊戲一開就閃退，怎麼知道是不是自己的 Mod？</h1><p class="summary">安全模式和逐步驗證可讓玩家不用重裝。</p><p>對自有 Mod 載入器做一個「本次不載入任何額外包」的啟動選項。原版若能進，問題範圍就縮到 Mod、版本相容性或載入順序；原版也不能進，先查遊戲基礎環境。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>安全模式
-  ↓ 原版本體驗證
-  ↓ 分組啟用
-  ↓ 找衝突組合
-  ↓ 記錄</code></pre></figure><p>把有問題的測試包和另外三包一起放入，分組重新啟用可快速找到關聯。仍要留意跨包依賴：有時 A 單跑正常、B 單跑正常，並用才衝突。最終在錯誤報告列清楚版本、順序和重現條件。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-replay-private/"><small>上一篇</small>分享遊戲重播前，先問它記了什麼</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 20 / 20 · 短讀</span></p><h1>遊戲一開就閃退，怎麼知道是不是自己的 Mod？</h1><p class="summary">安全模式和逐步驗證可讓玩家不用重裝。</p><h2>摘要</h2>
+<p>自製單機遊戲有十個已安裝的測試模組，遊戲更新後，開啟一張地圖就跳回桌面。單靠重新安裝很難指出發生了什麼，也可能把有價值的紀錄一併洗掉。本文用完全自有的場景與合成模組清單，介紹保留目前狀態、先測純原版、分批縮小範圍、再拆分單一模組與交互作用，最後用一份可交給隊友的錯誤紀錄結束。</p>
+<h2>問題：把模組全關後正常，代表哪一個壞了？</h2>
+<p>第一步通常會暫停所有模組，看看主遊戲能不能進到同一張地圖。如果原版也會出錯，暫時不用要求作者一一修模組；先查遊戲本體、測試資料或版本設定。若原版正常，才回來查模組設定。但這時也還不能說十個模組都有錯。可能是其中一個資料包和新接口不合，也可能兩個各自正常，裝在一起時沒談清楚誰會負責同一欄資料。更不好找的是某次更動會殘留在舊存檔；即使關掉所有模組，上一回的修改可能還留著，讓原版看似也壞。</p>
+<p>為了讓第一個比較有意義，先把版本、啟用清單、存檔或關卡、操作步驟和時間記在紙上。另用一份專門的測試存檔；不要把家裡玩了幾十小時那份拿來做逐項復原。每次啟動都明確寫是用原存檔複本還是空白資料，兩者可能測到不同問題。也不要第一時間清空紀錄，因為上次錯誤發生在哪個階段往往正是比較需要的資訊。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>保留版本與啟用清單 → 原版同動作有沒有出錯？
+         有 ───────→ 查主遊戲、設定與測試存檔
+         沒有 ─────→ 逐批縮小模組，重測組合
+</code></pre></figure>
+<h2>方法：定義一個能回答是或否的測試</h2>
+<p>「有時會閃退」很難拿來選下一組。先挑一個明確操作，例如到工坊開木箱，畫面應能顯示三個道具。原版和有模組的版本都從同一個重製場景開始；若效果依賴裝備數量，就把數量寫進測試資料。接著保留另一條「只啟動到主畫面」的結果，避免誤以為所有可見畫面都能代表載入成功。以下程式不用讀遊戲，也不會故意使任何程式崩潰。它只模擬兩個模組同時存在才會使測試條件不成立，讓讀者用最快的方式看懂拆分時會漏掉什麼。</p>
+<pre tabindex="0"><code>catalog = [&quot;trees&quot;, &quot;weather&quot;, &quot;new-crates&quot;, &quot;shop-layout&quot;,
+           &quot;sound&quot;, &quot;theme&quot;, &quot;font&quot;, &quot;lanterns&quot;]
+
+def scenario_ok(active):
+    return not {&quot;new-crates&quot;, &quot;shop-layout&quot;} &lt;= set(active)
+
+left, right = catalog[:4], catalog[4:]
+assert scenario_ok([])
+assert not scenario_ok(catalog)
+assert not scenario_ok(left)
+assert scenario_ok(right)
+assert scenario_ok(left[:2])
+assert not scenario_ok(left[2:])
+assert scenario_ok([&quot;new-crates&quot;])
+assert scenario_ok([&quot;shop-layout&quot;])
+print(&quot;Only the pair fails; each independently passes.&quot;)
+</code></pre><p>做一次原版、全組、左右半組，再測候選模組單獨啟用。你會看到這個玩具例子裡全組失敗、左半組也失敗，但光測兩個候選包的單獨運作，兩者都成功。由此不能挑一個模組指名說「它自己會壞」；可報的是這個組合在這個場景不成立。若把其中一個候選放到右半組，全組仍失敗但兩半都通過，那就顯示直接丟掉一半、只追另一半的方案會失去答案。正式測試要保留跨組配對，直到把能造成失敗的最小組合找出來。</p>
+<h2>實作步驟：保留必要依賴，讓組別真的可比較</h2>
+<p>在自家模組管理頁把相關資料包的依賴列出來。比如新木箱依賴共用素材，而你把兩者分好放在不同組別，單測新木箱一定失敗，但錯誤是缺少依賴，不是本來要查的情境。因此測任一候選集合時，要把它需要的已知依賴也帶上，並且在測試紀錄中附一次實際啟用清單。若切割後只看到「缺共用素材」，先讓依賴齊全再跑。這樣不會把測試過程自己製造的錯誤當成真正找到的原因。</p>
+<p>每一輪先給測試組別一個簡單的名字，再記下啟用清單、入口、是否通過、第一條明確錯誤。關卡畫面正常但打開木箱時閃退，和一開始沒到主畫面的錯誤要分開記。如果右半組即使開啟到木箱仍穩，下一輪把右半組當成可對照資料。遇到第一次失敗、第二次成功時，先重跑兩三次同樣的動作，保留成功和失敗的執行時間。資源載入的先後與一次性快取可能讓同一組配置表現不同，這就是為什麼不能在看一條斷言成功後就宣稱完全修好了。</p>
+<h2>判讀：找到最小組合仍未必找到原因</h2>
+<p>假如新木箱和商店排版一起出錯，可以先比較兩者各自改了什麼：同一個欄位、相同的素材識別碼，或是一份共同的資料格式。這一步是把競爭修改變成可以核對的假設。若看不到內容，一份清楚的組合列表與發生動作已足以讓作者再研究。不要為了交報告而編造內部的函式名稱，也不要沒有證據就說某個模組故意破壞遊戲。把同一份重製場景與啟用清單交給團隊，大家才是在修同一個問題。</p>
+<p>測試筆記還應保留哪些沒有試過。若修正只是遇到衝突時不載入某一份資料，需再確認使用者能看到原因，以及後續能重新啟用。若改的是資料合併規則，則用兩個模組同時開與各自開跑一次，確認原版的木箱沒有被意外改掉。新版本能進遊戲只算第一關，越接近玩家原先受影響的操作，驗收才越有價值。以後同一個作者再改版時，拿這一小份場景跑一輪，就比每次都到不同地圖碰碰運氣可靠。</p>
+<h2>補一個容易忘記的情境：預設停用和安全退出</h2>
+<p>為了讓診斷一直有門可以進，提供「不啟用附加模組」的選項是很實用的設計。它應只影響本次啟動，不必私下清空玩家平常偏好。若在主畫面有勾選單次，下一次正常打開仍保留原清單；若玩家另外選擇永久關閉某個模組，才儲存這個偏好。記下兩種場景的資料結果，免得安全啟動原本只要出手一次，最後反而讓使用者不知道哪些模組被永久拔掉。</p>
+<p>還可在測試作品放一個明確的「重試上一次失敗場景」按鈕，但必須照你指定的乾淨設定啟動，不可拿發生錯誤那天的全部紀錄再次匯入。先設定要用哪份測試資料，再回到固定的木箱位置，就能比較新舊版。這有助重跑同一個有用的案例，不需要把玩家的實名、舊存檔和個人路徑貼進錯誤通報。若其他人無法取得該場景，至少留一份合成描述和簡短操作影片，讓他們能提出下一個要量的地方。</p>
+<h2>結論</h2>
+<p>從乾淨基準出發，清楚保留原始環境，再用可比較的動作縮小問題。不因為停用全部就把責任推給全部，也不因為兩個模組各自成功就放過交互作用。診斷的好結果是一份能讓隊友照著做出同一個現象的紀錄，以及能證明改版沒有再出錯的一組測試。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://git-scm.com/docs/git-bisect">Git 文件：二分查找的前提與操作模型</a></li>
+<li><a href="https://docs.godotengine.org/en/stable/tutorials/scripting/debug/debugger_panel.html">Godot 文件：除錯器面板</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-replay-private/"><small>上一篇</small>分享遊戲重播前，先問它記了什麼</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

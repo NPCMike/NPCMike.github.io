@@ -4,6 +4,75 @@
 <meta property="og:title" content="審查二進位解析器：別只問「有沒有檢查長度」"><meta property="og:description" content="好的長度檢查會說明它對照哪個邊界、在哪裡生效。"><meta property="og:url" content="https://npcmike.com/series/parser-contract-checklist/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 20 / 20 · 深讀</span></p><h1>審查二進位解析器：別只問「有沒有檢查長度」</h1><p class="summary">好的長度檢查會說明它對照哪個邊界、在哪裡生效。</p><p>假設讀自有縮圖索引。第一個檢查確認拿得到完整標頭，第二個檢查確認每段宣告長度落在實際剩餘範圍，第三個才確認資料內容符合格式。例如有完整 12 bytes 不代表檔案中的 12 個項目都存在。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>資料全長 → 標頭欄位 → 剩餘可讀範圍 → 切片 → 解碼</code></pre></figure><p>審查表分別列出單位、上限、失敗行為、所有權及最小合法案例。優先寫幾個乾淨的邊界測試，確定拒絕錯誤長度之後不殘留半寫入狀態。</p><h2>用一份簡單格式練習審查</h2><p>假設你自己的縮圖索引有 8 bytes 標頭，每筆記錄固定 4 bytes。正常測試檔有三筆記錄，總長 20 bytes。在工作表先寫清楚「檔案總長 20」「讀完標頭剩 12」「每筆固定 4」「最多讀 3 筆」；不要把 8 bytes 標頭也當成可用的記錄空間。接著檢查格式是必須剛好用完資料，還是允許附加資訊。這個決策應寫在格式規格內，不能讓前後兩層解析器自己猜。解析途中若發現錯誤，最好讓結果保持未提交，而不是留下已寫入前幾筆的狀態。</p><figure><figcaption>圖 2 · 文中示意</figcaption><pre tabindex="0"><code>[標頭：8 bytes][記錄 1：4][記錄 2：4][記錄 3：4]
-       ↓                   ↓
-    規格確認            長度與單位確認</code></pre></figure><p>**練習：**替空索引、三筆正常索引和四捨五入前會失去精確度的錯誤單位換算各寫一個測試意圖。讀測試名稱時，應能看出你驗證的是格式、長度還是單位，而不是只有籠統的「輸入錯誤」。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/assert-not-input-validation/"><small>上一篇</small>assert 為什麼不該擋外部輸入？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 20 / 20 · 深讀</span></p><h1>審查二進位解析器：別只問「有沒有檢查長度」</h1><p class="summary">好的長度檢查會說明它對照哪個邊界、在哪裡生效。</p><h2>摘要</h2>
+<p>看到解析器有 if 檢查剩餘長度，很多審查就會在安全欄打勾。但這個檢查係在哪一層執行？長度算的是哪個範圍？宣告的資料量和真正取得的資料量是不是同一個數？本篇設計一個只有三位元組表頭的小型感測器記錄，從格式文法、外層容量、單欄位判讀到狀態提交一一拆解。使用正常記錄和應被拒絕的短資料當回歸案例，讀者可以跑完就核對每個錯誤是在哪一類責任被擋下，不需要真實的外部檔案。</p>
+<h2>研究問題</h2>
+<p>如果一份紀錄宣告有三個值、實際只收到兩個，解析器應該先接受已收到的兩筆，再等未來補齊，還是整筆拒絕？這取決於輸入契約。本文契約是一次傳入整筆已定界的紀錄，不是串流接收器：缺欄位便拒絕，尾端有額外資料也拒絕。接收成功時更新輸出；失敗不留下半成品。這樣能把守住資料界線、理解欄位語意和下游狀態一致性分開驗收。若需求改成串流分段接收，就該設計有明確「尚待資料」狀態的另一個接口，而不是放寬這個函式。</p>
+<h2>背景：長度在三個地方各有意思</h2>
+<p>第一個是實際長度：呼叫者傳來的視圖共有多少可讀的位元組。第二個是宣告長度：檔案內的欄位說後面還有多少內容，它是待驗證的資料，不是已確定可以讀取的範圍。第三個是業務的上限：例如產品規定單筆只能放八個值，這是資源與格式的約定，不會因為呼叫者真的提供了更大檔案就自動解除。把變數與錯誤紀錄分別用清楚的名稱表示，能顯示究竟在哪種意思下通過。只問值有沒有小於某個數，不會知道拿來比較的是不是同一組單位。</p>
+<p>此例每個值是一個位元組，並另外規定只接受零至一百。標頭第一欄是固定標記，第二欄是格式版本，第三欄是值的數量。不能因為後方資料長度足夠，就把未支援的版本當作目前的版本來讀。版本值意味著欄位的解釋方式，你只實作了一種就只接收那一種。如果以後要加一個選填欄位，應擴充協議的版本文法及測試，不應趁著「剩的位元組足夠」就默默接受原本定義成不合法的尾端。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>三列固定表頭：標記／版本／筆數
+宣告的筆數符合政策嗎？ 實際剩餘長度符合宣告嗎？
+全部欄位核對完成 → 一次交出結果；失敗不更新
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>以下 C++20 程式將範例資料直接放在陣列，不需準備檔案或外部服務。將它存成 record.cpp。在後方內容只有一個簡單的子範圍時，使用 span 傳遞剩餘資料。先證明表頭存在，再做減法；因此剩餘長度不會從無號數下端繞回。先裝入局部的資料物件，等到所有驗證都完成才變更結果。</p>
+<pre tabindex="0"><code>#include &lt;array&gt;
+#include &lt;cstddef&gt;
+#include &lt;cstdint&gt;
+#include &lt;iostream&gt;
+#include &lt;span&gt;
+
+struct Record {
+    std::size_t count = 0;
+    std::array&lt;std::uint8_t, 8&gt; values{};
+};
+
+bool parse(std::span&lt;const std::uint8_t&gt; data, Record&amp; out) {
+    constexpr std::size_t header = 3;
+    if (data.size() &lt; header) return false;
+    if (data[0] != &#x27;T&#x27; || data[1] != 1) return false;
+    const std::size_t count = data[2];
+    if (count &gt; 8 || count != data.size() - header) return false;
+    Record staging;
+    for (auto x : data.subspan(header)) {
+        if (x &gt; 100) return false;
+        staging.values[staging.count++] = x;
+    }
+    out = staging;
+    return true;
+}
+
+int main() {
+    using B = std::uint8_t;
+    const std::array&lt;B, 5&gt; good{&#x27;T&#x27;, 1, 2, 25, 60};
+    const std::array&lt;B, 4&gt; short_row{&#x27;T&#x27;, 1, 2, 25};
+    const std::array&lt;B, 4&gt; bad_value{&#x27;T&#x27;, 1, 1, 101};
+    const std::array&lt;B, 4&gt; trailing{&#x27;T&#x27;, 1, 0, 25};
+    Record record;
+    if (!parse(good, record) || record.count != 2 || record.values[1] != 60)
+        return 1;
+    if (parse(short_row, record) || parse(bad_value, record) ||
+        parse(trailing, record)) return 2;
+    if (record.count != 2 || record.values[0] != 25 || record.values[1] != 60)
+        return 3;
+    std::cout &lt;&lt; &quot;record checks passed\n&quot;;
+}
+</code></pre><pre tabindex="0"><code>c++ -std=c++20 -Wall -Wextra record.cpp -o record
+./record
+</code></pre><p>逐一核對正常、結尾短了、值超界、尾端多了四組資料。請先按契約預測，再執行比較。正常例得到二十五和六十；後面三組應拒絕，結果仍保留前一次成功的兩筆。輸出欄位未變特別重要；假設解析每讀到一欄就提前修改對外物件，當最後一個值不合格時，下游仍可能誤用已被覆蓋的第一欄。將驗證後的結果一次交出來，使得失敗等同沒發生，不需要下游事後猜哪幾欄可信任。</p>
+<h2>結果怎麼判讀</h2>
+<p>實際以本機 GCC 建置並執行，原始四組測試通過，程序以零結束。</p>
+<p>寫一張用例表，第一欄是表頭版本，第二欄是宣告筆數，第三欄是實際剩餘量，最後兩欄分別是判定與輸出是否更新。可新增一組零筆資料，只放三個欄位，預期通過且更新成空紀錄；也可新增一組正好八筆的合法紀錄以確認業務上界等於八仍可讀。再加入一組版本不是一而其他欄位全對的紀錄，預期依格式拒絕，不應在值解析中才發現意義不對。多種情形雖可使用同一個 false，卻要看測試是否各自走到預期種類，不能只數有幾列被拒絕。需要更細的診斷就改用列舉傳回不同原因，不必把原資料寫入日誌。</p>
+<p>給同學一個工作分配練習：一個人只看格式說明畫出上述表格，另一個人只看程式並嘗試用名義長度、實際長度和語意上限解釋每一個返回。對照時若發現某一條條件無法對應需求，即使兩人都能讓現有測試跑過，也應停下來補規格，不用急著改值。這類歧義在一次性實驗最容易修好，進入產品後就可能引發不同版本對同一份記錄各說各話。修正文件之後，再補一列能區分兩種解釋的資料，新的測試才真正有辨別力。</p>
+<h2>擴充時的審查順序</h2>
+<p>若紀錄未來有多位元組數字，先指定端序和每一欄精確大小，再逐欄解讀。不要直接把檔案位元組當成執行環境裡的結構體，填充、對齊或不同工具的表示都會讓格式含義不穩定。若需要接受多筆紀錄，也要設計總數的容量與提前停止規則，不只複用單筆上限。每次增加欄位先問實際長度夠不夠、宣告和剩餘資料是否一致、業務規格是否允許、與失敗後能否維持先前狀態。這四個問題對應本文的實驗與交接表：它們讓讀者知道哪個檢查在保護哪個假設，而不是依靠一句「有檢查長度」概括全部品質。</p>
+<h2>對照案例：完整訊息與分段訊息</h2>
+<p>分段接收是很常見的需求，但不應靠忽略不足資料的錯誤來支援。若上游從檔案或資料流一次拿到一小段，先用一個接收器負責保留資料與報告所缺的數量，在取得語意完整的一筆紀錄後，才交給本文這個解析器。測試表可以安排第一輪先送表頭，第二輪再送第一筆讀值，第三輪送最後一筆；前兩輪的結果是接收器暫存，第三輪才有可提交的內容。若在第二輪收完立刻開始新的記錄，接收器需要回報上一筆還沒完成；不能將新表頭默默併入舊記錄當成合法負載。</p>
+<p>這時仍然保留原來的完整紀錄測試，因為把兩種責任分開有一個直接好處：某次報告只看到些許資料，能辨認是接收器尚未收齊，還是解析器真的拒絕一份已完整提交的工件。接收器的緩衝區也需要有自己的容量政策和中止規則，不能因組合後的解析器會檢查八筆，就假設接收階段可先收無限長。把工作停止的圖片、狀態碼和原有記錄是否變更各記一欄，避免以「沒有印錯誤」取代「接收流程可以繼續或安全結束」。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://eel.is/c++draft/views.span">C++ 標準草案：span 與子視圖</a></li>
+<li><a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Ri-array">C++ Core Guidelines：以 span 表達陣列界線</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/assert-not-input-validation/"><small>上一篇</small>assert 為什麼不該擋外部輸入？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

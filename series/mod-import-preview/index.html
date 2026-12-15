@@ -4,6 +4,54 @@
 <meta property="og:title" content="匯入素材前先給預覽，比復原還便宜"><meta property="og:description" content="替自己的關卡編輯器設計兩段式匯入。"><meta property="og:url" content="https://npcmike.com/series/mod-import-preview/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 15 / 20 · 短讀</span></p><h1>匯入素材前先給預覽，比復原還便宜</h1><p class="summary">替自己的關卡編輯器設計兩段式匯入。</p><p>把「請選檔」和「真的更新專案」拆開。預覽畫面顯示檔案中的關卡數、重名資產和尺寸，指出具體會覆蓋什麼；確認後才把變更提交。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>選檔
-  ↓ 檢查／差異預覽
-  ↓ [取消：不動] 或 [提交：更新＋記錄]</code></pre></figure><p>測試選一份包含同名地圖的示範包，先點取消，原專案的關卡名和檔案雜湊都應該不變。真正提交後再查歷史紀錄，讓使用者能找到何時匯入了哪份包。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-binary-header/"><small>上一篇</small>自製遊戲的二進位存檔，第一格先放什麼？</a><a href="/series/mod-manifest-version/"><small>下一篇</small>Mod 的 1.5 不等於遊戲支援 1.5</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 15 / 20 · 短讀</span></p><h1>匯入素材前先給預覽，比復原還便宜</h1><p class="summary">替自己的關卡編輯器設計兩段式匯入。</p><h2>摘要</h2>
+<p>一個自製關卡編輯器接到一批作者畫的小圖和道具設定，原本按下「匯入」就改寫專案。若其中一筆名稱撞到既有道具，或有一張圖片尺寸不對，維護者只好翻回去找哪些東西被動過。本文做一個只處理自家樣本的匯入預覽：先擬清單、辨認新增與衝突、顯示資產對照，再說明如何只在確認之後提交。測試要看的是預覽與實際改動是否一致，不只是畫面有沒有預覽按鈕。</p>
+<h2>問題：先按了再復原，究竟要復原哪些東西？</h2>
+<p>編輯器若只在失敗時顯示「有一張圖讀不到」，使用者很難判斷前面四張有沒有進去。圖檔可能已複製、索引可能已重寫、已開啟的畫面還可能顯示快取。一個復原鍵要把整組變動倒回去才能令人放心；只把檔案移回原地，若索引仍參考新名稱，回去打開專案還是壞的。這就是為什麼在寫第一份資料前，先列採取哪些動作通常比較容易。預覽不應隱含副作用，使用者關掉視窗就能回到未改動的狀態。</p>
+<p>另一方面，顯示「將匯入五項」不算好的預覽。如果玩家創作了兩張同名素材，但各自用在不同關卡，他需要知道是哪兩張圖、哪一張會把誰蓋掉、最後採用什麼識別碼。與其讓使用者選一個作用未知的「全部覆寫」，不如先列出哪些是安全的新增、哪些必須取捨、哪些不能匯入。文字比想像中的更重要：如果既有木箱要留著，「以名稱加入」和「替換木箱」就是兩個不同選項。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>來源資料 → 檢查與整理 → 候選變更表
+                                  ↓ 人工確認
+原專案 ←── 只套用通過檢查的批次 ← 提交之前再次核對
+</code></pre></figure>
+<h2>方法：把預覽當成資料，而不是幾行字</h2>
+<p>練習裡，每個道具有識別碼與像素尺寸。來源目錄的讀取方式不在這裡處理，假設手邊已經有兩份自製資料表。程式從原資料與新資料算出一張清單，清單的每一列有識別碼、裁決、原值和新值。這個函式不執行檔案改寫，也不嘗試自動挑哪張素材勝出。編輯器收到清單後，可先讓使用者標記哪些衝突願意改名或跳過，再重新跑一次規則。</p>
+<pre tabindex="0"><code>def preview(current, incoming):
+    seen, result = set(), []
+    for key, size in incoming:
+        prev = current.get(key)
+        if key in seen or not key:
+            decision = &quot;invalid identifier&quot;
+        elif len(size) != 2 or min(size) &lt; 1 or max(size) &gt; 1024:
+            decision = &quot;invalid dimensions&quot;
+        elif prev == size:
+            decision = &quot;check asset identity&quot;
+        elif prev is not None:
+            decision = &quot;conflict&quot;
+        else:
+            decision = &quot;add&quot;
+        seen.add(key)
+        result.append((key, decision, prev, size))
+    return result
+
+before = {&quot;box&quot;: (32, 32)}
+proposed = [(&quot;box&quot;, (64, 32)), (&quot;leaf&quot;, (24, 16)), (&quot;broken&quot;, (0, 16))]
+plan = preview(before, proposed)
+assert [r[1] for r in plan] == [&quot;conflict&quot;, &quot;add&quot;, &quot;invalid dimensions&quot;]
+assert before == {&quot;box&quot;: (32, 32)}
+print(plan)
+</code></pre><p>把程式存成 <code>preview_assets.py</code> 並執行。原始木箱資料是三十二乘三十二；候選箱的名字相同但尺寸不同，會被標成衝突。樹葉是新名字，可以列到新增。第三筆圖片尺寸不可能成立，直接列出錯誤。可再加入一筆名稱與尺寸恰好相同的素材，程式會要求核對身分；兩張同樣尺寸的圖不一定是同一張。正式實作可加入雜湊或由資產管理系統比對內容，但仍應保留畫面預覽，因為視覺的「適不適合替換」與檔案內容是否相同並非一回事。</p>
+<h2>判讀：核對資訊要能支持決策</h2>
+<p>實際畫面建議把來源和目標圖並排，附上尺寸與會被影響的道具名。假如替換一張共用貼圖影響十個關卡，預覽規模需要告知不知情的作者；只把變更列成一個檔名，選擇範圍便會和結果大不相同。另一方面，若資料很多，不需要第一屏渲染所有圖像。可以先列清單、產生便宜的縮圖，打開單筆細節才解碼較大的圖片。這會讓主要的衝突決策不被滿頁預覽拖慢。</p>
+<p>預覽到真正確認之間，有些資料可能在另一個視窗被改掉。原先沒衝突的樹葉，別的作者剛新增同名物件，就不再算安全新增。在提交時重跑衝突檢查，或為目前專案加一個修訂號：預覽是舊版就不套用，而是提示重新檢查。這是對「我看見什麼就允許什麼」的承諾。不能讓使用者按下確認時，畫面拿的是九點的資料，執行卻動到九點零五分別人剛改過的另一份箱子。</p>
+<h2>提交：讓回報與實際寫入對得上</h2>
+<p>確認後只處理通過檢查的變更，先寫到暫存位置，核對檔案、引用和索引都齊備，最後按批次啟用。選擇匯入部分素材時，也應先說明依賴：若樹葉圖和樹葉道具定義必須成對加入，不能把兩個按鈕都設成獨立勾選，讓作者不小心只帶一半。使用者取消批次最好能回到原始專案，而不是留下一些看似改過的時間戳。遇到無法做到完全原子替換的系統，就先記下原版本和正在做的步驟，讓重啟後可以分辨是哪一個階段中止。</p>
+<p>測試這段流程不要只注入「照片壞了」這一種錯誤。先用同一份資料確認預覽不影響原專案，再用不同角色測選擇取消、遇到同名、在確認前外部變更，及只勾選獨立資產的情境。最好事前為每種情境記下原本存在哪幾筆項目，提交後比較實際變更，因為輸出一個成功通知並不代表你看到的資料表就是最後落地的版本。這些測試可直接用自己畫的幾張彩色方格，讓參與驗收的人一眼知道哪一張傳對了。</p>
+<p>如果同一份預覽被送給協作者看，還值得把輸出做成整齊且穩定的文字，方便和下一次的版本比對。不要把本機完整路徑或操作時間塞在每項資料裡，否則兩個人預覽同一份素材，差異工具也會印滿不相干的變動。穩定的排序、相對檔名、每一步的預定決策就足夠。若真的需要查發生時間，可在總覽留一列；真正的素材決策仍由識別碼與內容決定。測試可以故意把來源清單倒序，核對畫面仍把衝突優先列出，同一種狀態再按識別碼排序。順序整理是可讀性的一環，卻不能偷偷變更誰覆寫誰；代碼中讓排序只影響顯示，不應該讓最後一筆恰巧取得較高的權重。</p>
+<h2>結論</h2>
+<p>預覽讓作者在還沒動到專案之前，就有一份可討論的修改清單。把概要、可選的衝突處置與實際提交結果綁在一起，再用樣本測出競爭變更與取消的不同行為。好用的匯入器不是將所有檔案一次拖進去而已，而是讓作者看見自己接受的究竟是哪幾個變動。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/import_process.html">Godot 文件：匯入資產</a></li>
+<li><a href="https://docs.python.org/3/library/os.html#os.replace">Python 文件：os.replace</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-binary-header/"><small>上一篇</small>自製遊戲的二進位存檔，第一格先放什麼？</a><a href="/series/mod-manifest-version/"><small>下一篇</small>Mod 的 1.5 不等於遊戲支援 1.5</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

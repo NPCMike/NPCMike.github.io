@@ -4,4 +4,39 @@
 <meta property="og:title" content="Call stack 是怎麼找回上一層的？"><meta property="og:description" content="沒有固定的 frame pointer，除錯器仍可能靠展開資訊找回呼叫鏈。"><meta property="og:url" content="https://npcmike.com/series/stack-unwinding/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 03 / 20 · 短讀</span></p><h1>Call stack 是怎麼找回上一層的？</h1><p class="summary">沒有固定的 frame pointer，除錯器仍可能靠展開資訊找回呼叫鏈。</p><p>假設產生縮圖的程式停在讀檔函式。呼叫堆疊想回答的是「誰叫它讀檔」；這不是從記憶體隨便撿幾個像位址的值。在 Windows x64，非葉函式通常透過函式表與 unwind 資訊描述進出函式時的堆疊處理。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>目前暫存器 → 展開規則 → 還原上一層暫存器 → 下一個 frame</code></pre></figure><p>回報時記下模組版本與符號狀態。如果某幀顯示未知模組，先排除符號不合和堆疊展開失敗，再把它當成真正的呼叫者。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/sysv-vs-win64/"><small>上一篇</small>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</a><a href="/series/inline-missing-frames/"><small>下一篇</small>最佳化後，為什麼函式像是消失了？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 03 / 20 · 短讀</span></p><h1>Call stack 是怎麼找回上一層的？</h1><p class="summary">沒有固定的 frame pointer，除錯器仍可能靠展開資訊找回呼叫鏈。</p><h2>摘要</h2>
+<p>堆疊回溯看起來像列印一張早就寫好的呼叫表，其實現場通常沒有那張表。除錯器取得的是「現在」的暫存器、指令位址、可讀記憶體以及模組的附加資料，然後一步一步推回較早的狀態。只要其中一塊缺失，出現問號、斷掉或名字不對都很正常。本篇從一支只做價格加總的小程式出發，停在最內層函式，比對保留框架指標與省略框架指標時的回溯；最後用同一份紀錄區分「找不到上一層」和「找得到位址但找不到名稱」。</p>
+<h2>研究問題</h2>
+<p>比較兩份由同一原始檔編出的程式，只有建立框架的方式不同，能否在相同位置得到相同的呼叫順序？如果可以，除錯器可能不是沿著框架指標逐格行走。實驗優先讓每一次呼叫真的存在；用沒有內嵌、沒有尾端呼叫替換的設定，避免把「這一層根本不存在」和「工具找不回這一層」混為一談。兩份輸出由同一台 Linux x86-64 工作站產生，使用 GCC 與 GDB。這不是評比不同作業系統的除錯品質，而是用單一平台一次只改一個條件。</p>
+<h2>原理：先把上一層狀態找回來</h2>
+<p>停在一個函式的中間時，你不能直接把堆疊指標所指那格當成返回位址。函式進入後可能把部分暫存器保存起來，配置區域變數，或再次呼叫其他函式。堆疊指標往哪裡移、哪些舊值留在哪裡，取決於程式跑到哪個指令。框架指標是一種方便的參考位置：某些產物會把它串成一條鏈，讓工具照著尋找前一層。但這並非唯一來源。函式的回溯資料會描述某個指令範圍內，如何以現在的暫存器和相對位移找回呼叫者的狀態。除錯器使用那些規則，走回一層後再換用上一層的規則。</p>
+<p>要特別分開兩項工作。第一項是把上一層的程式計數器和需要的狀態還原；第二項是把程式計數器對應到模組、函式名、檔案及行號。兩者會在同一個輸出畫面上匯合，但資料不一定來自同一處。目標位址可以回溯成功，卻沒有完整除錯符號讓工具顯示中文註解或源碼行號；拿到符號也不能自動補回快照中沒收錄的堆疊頁面。看到空白時，先問目前缺的是哪一種資訊。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>目前指令位址 + 暫存器 + 可讀記憶體
+              ↓ 套用目前位置的回溯規則
+         上一層的位址與狀態
+              ↓ 載入相符符號
+          函式名／檔案／行號
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>把下例存作 frames.c。三層函式各自在下一次呼叫返回後做一次正常算術，讓程式在功能上確實需要把控制權拿回來。數值很小，運算沒有越界。先記錄編譯器版本與架構，接著產生兩個帶除錯資料的程式。保留不同檔名，這樣看到有趣的輸出時可以追查它到底屬於哪一組。</p>
+<pre tabindex="0"><code>__attribute__((noinline)) int subtotal(int price) { return price + 2; }
+__attribute__((noinline)) int invoice(int price) { return subtotal(price) + 3; }
+int main(void) { return invoice(10) == 15 ? 0 : 1; }
+</code></pre><pre tabindex="0"><code>gcc -g -O0 -fno-omit-frame-pointer -fno-optimize-sibling-calls frames.c -o frames-with
+gcc -g -O0 -fomit-frame-pointer -fno-optimize-sibling-calls frames.c -o frames-without
+gdb -q -batch -ex &#x27;break subtotal&#x27; -ex run -ex bt ./frames-with
+gdb -q -batch -ex &#x27;break subtotal&#x27; -ex run -ex bt ./frames-without
+</code></pre><p>每次在 subtotal 的中斷點停下來後，先記位置，再抄回溯輸出中最前面的三格。你的表應有版本、所在函式、哪一格找回哪個來源、函式名和行號是否出現。不要把兩次重跑的絕對位址當成必要相等條件，位置可能隨建置結果或載入位置改變；比較的是函式順序和判讀依據。若中斷點解析失敗，不要先記為「這個版本沒有堆疊」。核對是拿錯檔、符號無法解析，還是該位置尚未執行。</p>
+<p>可以用 readelf 的框架解讀選項檢視執行檔中與回溯有關的條目。不要把「檔案中有一節」和「所有函式都能回溯」畫上等號。先取得當前指令所屬函式的地址範圍，再核對是否被條目涵蓋。即使同一條目內，也可能依位置有不同行為，例如函式剛準備配置區域空間，與配置完成後所用的規則不同。如果正在讀的是一份故障快照而不是剛編好的程式，還要確認模組版本與載入範圍相符。</p>
+<h2>結果怎麼判讀</h2>
+<p>合理的預期是兩份結果都依序報告 subtotal、invoice、main。若不保留框架指標仍能走完，這不表示編譯器暗地裡忽略了選項。進一步比對組合輸出與回溯條目，才可以判斷工具是不是用其他資料重建上一層。我們在這裡提供預期及檢查方式，不把尚未透過 GDB 執行的結果列為已測試。假如你的版本只有其中一份走得完，請保留兩份日誌；回頭看工具是否真的載入正確產物，比盲猜某條指令比較可靠。</p>
+<p>這也解釋一個實務細節：回溯的上一層通常對應到「呼叫完後要接著跑的地方」，不是最初呼叫指令的第一個位元組。除錯器為了顯示人類習慣閱讀的行號，可以在呈現時依自己的規則定位源碼行。因此，若兩個工具都找到同一個方向的呼叫鏈，卻一個顯示呼叫那行、另一個顯示下一行，先交叉核對位址與模組，不急著說其中一個算錯。把畫面上的結果分成客觀的位址與供人閱讀的標籤之後，這類差異就有辦法解釋。</p>
+<h2>故障時的調查順序</h2>
+<p>如果第一層有名字但後面消失，先核對停住的執行緒。程式可能在不同執行緒上同時做事，這個中斷點的三層關係不會出現在所有執行緒。再核對目前模組對不對，以及資料中是不是有可以讀取的堆疊範圍。確認這兩項後才調整編譯設定重試。要是框架指標和回溯資料兩種線索都缺了，工具有時會依照看起來像程式位址的數值推測；這能提供方向，但不能當成已知的呼叫鏈。交接時保留最早卡住的位置，註明是「規則沒對上」還是「讀不到規則指向的記憶體」，下一位就不必從頭猜。</p>
+<p>Windows x64 有自己的回溯資料格式。分析 Windows 產物時應查該平台的函式表和回溯記錄，而不是照 Linux 用的欄位去對。兩邊可共用的思考方法很簡單：先問某個位址屬於誰，再問哪份規則可以從這走回上一層，最後才核對具名的位置。在日常故障報告，把這三個答案分行留下來，比貼一段表面完整的文字堆疊更方便後續驗證。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Backtrace.html">GNU GDB：Backtraces</a></li>
+<li><a href="https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64">Microsoft Learn：x64 exception handling</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/sysv-vs-win64/"><small>上一篇</small>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</a><a href="/series/inline-missing-frames/"><small>下一篇</small>最佳化後，為什麼函式像是消失了？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

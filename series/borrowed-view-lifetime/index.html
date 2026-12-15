@@ -4,5 +4,58 @@
 <meta property="og:title" content="string_view 看得到文字，不代表它保管文字"><meta property="og:description" content="借用不能延長原物件的生命；非同步場景尤其容易忘。"><meta property="og:url" content="https://npcmike.com/series/borrowed-view-lifetime/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 06 / 20 · 短讀</span></p><h1>string_view 看得到文字，不代表它保管文字</h1><p class="summary">借用不能延長原物件的生命；非同步場景尤其容易忘。</p><p>面板排程稍後顯示訊息。如果 UI 回呼需要等到下一個事件循環才跑，就不應保留只指向暫時字串的 view。用可擁有的 std::string 把訊息留到回呼結束，讀起來也能看出誰負責保管。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>原字串 [「完成」] ──提供內容──&gt; string_view
-原字串結束後：view 還在，內容的生命已結束</code></pre></figure><p>讀 code review 時，把「保存引用或 view」與「立即讀完」拆成兩欄。傳給會排程、快取或保存的函式前，先明定它究竟借用還是取得所有權。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/allocation-ownership/"><small>上一篇</small>同一塊記憶體，誰負責收尾？</a><a href="/series/span-and-length/"><small>下一篇</small>指標旁邊那個長度，單位到底是什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 06 / 20 · 短讀</span></p><h1>string_view 看得到文字，不代表它保管文字</h1><p class="summary">借用不能延長原物件的生命；非同步場景尤其容易忘。</p><h2>摘要</h2>
+<p>搜尋介面收到一行文字，從中挑出關鍵字。若這個關鍵字只用於同一次呼叫的比對，可以用 string_view 直接讀原文，省下建立副本。但另一段程式要把關鍵字放進待辦佇列，等到下一次畫面重新整理才用，這時原文是否仍在，就變成介面的一部分。本篇用一個標籤解析器，對比同步預覽與延後保存。兩條路徑都有相同的文字抽取規則，資料的壽命卻不同。最後設計一個不需要故意讀取無效記憶體的測試，檢查判斷式能不能辨認借用與獨立內容。</p>
+<h2>研究問題</h2>
+<p>如何用簡單的測試說明「讀得到」和「還有權讀」不是同一件事？只打印一次文字不足以驗收，因為當下原文可能恰好還在。合適的觀察有兩階段：在原字串保證存活時改一個字元，看看借用是否跟著變；在原字串已離開範圍後，只讀先前明確建立的副本，看看保存內容是否保持不變。兩條路徑的有效資料每次都應有一個明確的位置和負責人，不以偶然沒有崩潰做證據。特意使用短字串，讓人工核對足夠，不必先準備巨大測試資料。</p>
+<h2>背景：一份視圖不會延長原文的壽命</h2>
+<p>string 包含文字和負責管理文字的能力。string_view 主要描述從哪裡開始讀、讀多少個字元；複製視圖，只是把相同的閱讀位置和長度再交給一個變數。它不會偷偷延長原字串的存活時間，也不會收到原文改變容量的通知。原字串的內容與位置是兩件不同的事：原文在原地更換一個字元，視圖可能看到不同內容；原文字儲存被換到另一處時，舊視圖則可能不再指向目前的資料。因此「所以它指向的是原字串」這句話不夠精確；應該說它看的是取得當時所指的那段存放區。</p>
+<p>視圖的長度也不等於空字元結尾。假設原文是「專案名、逗號、模式」，第一個欄位只是中間截出的一段，緊接在它後面的可以是逗號。把檢索用視圖交給只認 C 字串結尾的介面時，對方可能一路讀到原文字串的終止符；那讀到的是原文剩餘內容，不是你想給的欄位。正確處理方式取決於下游是否同時接收長度，或你是否需要明確形成可保存的字串。另外，對含中文的 UTF-8 字串而言，這類視圖的字元型別以位元組為單位；下例只找 ASCII 冒號，不拿長度當作可見字數。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>原文：專案名 : 模式
+       ↑   ↑
+     開頭  這段的長度
+       ├─ view：共看原資料
+       └─ string：另存這段
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>把下面存為 label.cpp，用支援 C++17 的編譯器建置。函式只回傳原文第一個欄位，遇到沒有分隔的輸入，就將整行視為欄位。刻意把原字串和視圖放在同一個區塊，讓借用的起訖一眼可見。不把視圖保存到區塊之外；想要延後使用，就在取得視圖後立刻構造擁有內容的 string。</p>
+<pre tabindex="0"><code>#include &lt;cassert&gt;
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+std::string_view label(std::string_view input) {
+    return input.substr(0, input.find(&#x27;:&#x27;));
+}
+
+int main() {
+    std::string queued;
+    {
+        std::string line = &quot;alpha:night&quot;;
+        std::string_view preview = label(line);
+        queued = std::string(preview);
+        assert(preview == &quot;alpha&quot;);
+        line[0] = &#x27;A&#x27;;
+        assert(preview == &quot;Alpha&quot;);
+        std::cout &lt;&lt; &quot;preview=&quot; &lt;&lt; preview &lt;&lt; &#x27;\n&#x27;;
+    }
+    assert(queued == &quot;alpha&quot;);
+    assert(label(&quot;plain&quot;) == &quot;plain&quot;);
+    std::cout &lt;&lt; &quot;queued=&quot; &lt;&lt; queued &lt;&lt; &#x27;\n&#x27;;
+}
+</code></pre><pre tabindex="0"><code>c++ -std=c++17 -Wall -Wextra label.cpp -o label
+./label
+</code></pre><p>第一階段只透過有效位置替換原文中的一個字元，不改變長度、容量或存放範圍。第二階段離開區塊後，不再存取 preview，而是使用 queued。保留這兩個步驟的順序；若改用追加資料或清空字串再查看 preview，測的是另一個問題，也不再有同樣的壽命條件。測前記一欄是畫面預覽，一欄是下一批工作會看到的資料。對前者我們希望反映原文，對後者則希望保留排隊當下的快照。兩欄內容不同在這裡不是錯誤，而是明確的產品決策。</p>
+<h2>結果怎麼判讀</h2>
+<p>筆者用本機的 GCC C++ 編譯器建置，預覽印出 Alpha，佇列印出 alpha，三個既有檢查皆通過。下方的空標籤案例是額外建議，未併入這次輸出。</p>
+<p>預期畫面預覽顯示首字母大寫，佇列紀錄則是原來的小寫。這證明同步路徑跟同一份資料更新，而保存路徑在原文離開後仍有獨立內容。驗收的關鍵不只是比對畫面上的兩行輸出；還要從程式知道大寫出現是在原文存活時直接觀察、小寫出現是在進行副本的讀取。這能排除「碰巧還留著」這個說法，因為程式甚至沒有把借用值帶到原文離開後的區塊。若兩行都變大寫，先確認複製是在改字之前完成，才檢查是否不小心把佇列欄位也換成了 view。</p>
+<p>接著加入空字串、冒號在第一位、沒有冒號三個例子。預期依序回傳空視圖、空視圖、原行。這是本篇定義的欄位抽取規則，不表示應用程式應該允許空標籤。若設計上空標籤不能入列，應在更上游把「格式可以切」與「業務資料可接受」分開；抽取函式沒有保留上游輸入合法與否的責任。若要在日誌印標籤，只印視圖的指定範圍，避免整行帶出本來不該一起顯示的內容。最簡單的驗收是將所有用例的預期欄位直接寫成表，再跑同一個抽取函式核對。</p>
+<h2>應用案例：何時要建立副本</h2>
+<p>同步的解析、查表或字串搜尋，視圖通常適合，因為呼叫者持續保有原文，子函式返回前就用完。將資料送到事件佇列、背景工作或緩存時，須再問一次：真正讀取會在哪個時間發生？如果對方需要各自保管文字，讓那個介面接收字串值，讀者就會看到這不是一個臨時視圖。如果產品的輸入非常大，想避免多份副本，可先設計一個清楚的長期持有者，由工作項目保留能維持其生存的對象以及範圍，而不是讓一個孤立視圖自己承擔責任。這個選擇跟是否能讓資料活夠久有關，不是單純比哪一個型別比較時髦。</p>
+<p>實際審查時給每個跨函式資料畫出建立、傳遞、讀取和釋放的位置。遇見某個舊介面既保留原字串的位址又用組字函式修改內容時，將「借用期間不得換儲存位置」轉成能看見的所有權設計，別只在旁邊寫「要小心」。如果不得不回傳視圖，說清楚它來自呼叫端的哪個輸入；若來源是函式臨時建立的字串，則改用擁有內容的回傳值。簡短一句「誰保管，何時讀」比說某個型別通常很快更能幫助維護者做選擇。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://eel.is/c++draft/string.view">C++ 標準工作草案：string.view</a></li>
+<li><a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#S-strings">C++ Core Guidelines：字串介面</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/allocation-ownership/"><small>上一篇</small>同一塊記憶體，誰負責收尾？</a><a href="/series/span-and-length/"><small>下一篇</small>指標旁邊那個長度，單位到底是什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -4,5 +4,57 @@
 <meta property="og:title" content="程式跑出結果，仍可能踩到未定義行為"><meta property="og:description" content="UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。"><meta property="og:url" content="https://npcmike.com/series/ubsan-meaning/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 10 / 20 · 短讀</span></p><h1>程式跑出結果，仍可能踩到未定義行為</h1><p class="summary">UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。</p><p>舉例：時間換算的中間值超出有號整數範圍。你在本機可能碰巧得到一個數字，但編譯器允許在許多情況下假設程式不會執行有號溢位。與其依賴某次觀察，應改用能涵蓋規格的表示範圍與明確檢查。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>輸入 → 運算遵守語言規則？ ├─是→ 檢查結果
-                          └─否→ 先修前置條件</code></pre></figure><p>UBSan 的檢查項目不是同一套規則全包；閱讀報告時記錄啟用的檢查和編譯選項。最後把邊界案例加入測試，確保遇到超限會採取明確的錯誤處理。</p><p>延伸閱讀：<a href="https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/addresssanitizer-report/"><small>上一篇</small>ASan 報告先讀哪三段？</a><a href="/series/race-vs-deadlock/"><small>下一篇</small>資料競爭跟死結，不是同一種「卡住」</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 10 / 20 · 短讀</span></p><h1>程式跑出結果，仍可能踩到未定義行為</h1><p class="summary">UBSan 幫你指出部分不符合語言規則的運算，結果看起來合理也不能放過。</p><h2>摘要</h2>
+<p>「今天跑出來是這個數字」是一條觀察，不是語言給你的保證。C 與 C++ 的某些寫法並未定義發生後應有什麼行為。編譯器按照有效程式必須滿足的條件推論，可能得到跟肉眼代入式子完全不同的結果。本文以小型本機記帳的加總為例，先把安全的算術條件寫成明確介面，再拿 Clang 的 UndefinedBehaviorSanitizer 檢查測試路徑。重點是學會分清楚規格、執行結果和測試覆蓋，不需要故意觸發未定義行為，也不靠一張錯誤截圖教讀者複製問題。</p>
+<h2>研究問題</h2>
+<p>當程式返回一個看似合理的值，如何判斷這個結果是否屬於我們真正定義的輸入範圍？最簡單的做法是針對每類結果先寫出規則：哪些可接受、哪些必須拒絕、如何避免在檢查前就做了不允許的運算。我們固定本機加總函式的介面，使用正負以及接近型別邊界的測試資料，對照一般編譯與加上診斷的建置。遇到預期拒絕的案例，必須先結束而不執行那次加法。這是防禦性設計的驗收，不是比較不同平台在錯誤狀態下剛好做了什麼。</p>
+<h2>背景：觀察不能替代契約</h2>
+<p>有號加法超出可表示範圍時，C++ 語言沒有要求它回到另一頭，也沒有要求硬體一定停機。某些機器的單一指令本來會留下截斷位元，但高階程式並不是將每一個運算符原封不動翻成一條指定指令。當一個分支只有在先前的算術已不符合語言條件時才有可能成立，編譯器可以用「有效執行不需要這個分支」的推論改寫程式。那個分支即使沒有在你目前的測試環境消失，也不能當作普遍可用的檢查手段。</p>
+<p>無號整數的規則與有號不同。它有定義良好的模數表示，但這不保證業務資料想要那種含義。計算可配置大小或計算庫存時，算術結果繞回一個小數字，即使是規格可預期的結果，也未必符合應用程式的契約。另一方面，位元欄位計算有時正是要用固定寬度的表示，不該因為見到無號類型，就把所有相關操作一律當問題。審查時先問這裡是否有預期的模數語意，再問該型別是否真的表達那個意圖。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>原始輸入 → 上下界條件可判斷？ → 實際加法 → 結果
+                           └否→ 拒絕，不進入加法
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>把下面存為 checked_add.cpp。示例固定使用 int，以上界、下界和零判斷下一次加法。當第二個值是正數，先核對第一個值是否超過上界減第二個值；當第二個值是負數，核對第一個值是否低於下界減第二個值。檢查時運算的減法亦需要安全：第一式只在減去正數時執行，第二式只在減去負數時執行。不要以「乘上負一」換寫第二式，因為最小負值不保證有一個可由同型別容納的正反數。</p>
+<pre tabindex="0"><code>#include &lt;cassert&gt;
+#include &lt;limits&gt;
+
+bool add_checked(int x, int y, int&amp; out) {
+    const int top = std::numeric_limits&lt;int&gt;::max();
+    const int bottom = std::numeric_limits&lt;int&gt;::min();
+    if (y &gt; 0 &amp;&amp; x &gt; top - y) return false;
+    if (y &lt; 0 &amp;&amp; x &lt; bottom - y) return false;
+    out = x + y;
+    return true;
+}
+
+int main() {
+    int outcome = 0;
+    const int top = std::numeric_limits&lt;int&gt;::max();
+    const int bottom = std::numeric_limits&lt;int&gt;::min();
+    assert(add_checked(42, -17, outcome) &amp;&amp; outcome == 25);
+    assert(add_checked(top - 1, 1, outcome) &amp;&amp; outcome == top);
+    assert(!add_checked(top, 1, outcome) &amp;&amp; outcome == top);
+    assert(add_checked(bottom + 1, -1, outcome) &amp;&amp; outcome == bottom);
+    assert(!add_checked(bottom, -1, outcome) &amp;&amp; outcome == bottom);
+    assert(add_checked(0, bottom, outcome) &amp;&amp; outcome == bottom);
+}
+</code></pre><pre tabindex="0"><code>clang++ -std=c++17 -O1 -g checked_add.cpp -o checked-plain
+clang++ -std=c++17 -O1 -g -fsanitize=undefined -fno-sanitize-recover=undefined checked_add.cpp -o checked-ubsan
+./checked-plain
+./checked-ubsan
+</code></pre><p>跑完一般版本後，再跑帶診斷版。如果某台機器的工具鏈無法連結診斷執行時，先記錄建置錯誤；因為沒產出可執行檔，不能宣稱那組已測。這裡將不恢復設定用於指定的未定義行為檢查群組，目的是讓驗收時的診斷不會靜悄悄被當成成功。執行時也要確認你拿的是剛才建好的檔案，不是舊版同名程式。保留檔名、編譯器版本、編譯命令與測試分類，將來接手的人才知道哪一組代表哪一個觀察。</p>
+<h2>結果怎麼判讀</h2>
+<p>用本機 GCC 的未定義行為診斷建置執行相同安全範例，程序正常結束且沒有診斷訊息；上面指定的 Clang 建置並未在該環境執行。</p>
+<p>預期兩份程式都正常結束，而且診斷版沒有報告。正常結束不能單獨證明所有路徑都安全，這組結果只支持「給定六列測試，合法輸入得到正確答案，不合法輸入在加法之前被拒絕」。前兩個邊界驗證剛好抵達上界可以接受，跨一步才拒絕；再用負數方向做同樣的驗證。檢查拒絕時 outcome 仍然保存上一個成功值，讓呼叫者不能把未更新的欄位當成本次結果。對實際數值領域更大的專案，可以將回傳改成可空型別等設計，減少將拒絕後的輸出誤當有效值的機會。</p>
+<p>有個好的補充練習，是把最大值與零、最小值與零各加一列，兩個都應通過。接著以比較小的區間建立一張查表，列出所有正負組合，將加總與手工驗算對照。小區間窮舉容易確認一般功能沒有被拒絕條件誤擋，極端值則專門檢查最靠近上界和下界的分支。兩類測試彼此支持，但不能互相取代。若用更大的整數當測試的參考模型，要先確認參考型別的範圍確實容得下兩筆輸入和它們的和，否則新模型不見得比程式可靠。</p>
+<h2>遇到真實診斷時怎麼拆解</h2>
+<p>從人類可讀的第一份自己維護的程式碼位置入手，記下資料原本的型別、兩個輸入值的來源、預期應該在哪一層拒絕。假設工具報告加法附近有問題，不代表應在那一行硬塞一個轉型。轉型之前是否已經超出範圍、結果最後又要交給哪個型別，都是需要看清楚的事。若產品希望保留完整的大數結果，應取得足夠的表示方式；若大數根本不在業務範圍，則早點將它拆解成可以理解的錯誤。兩種修法都能避免某一次診斷，選擇取決於產品想支援的資料。</p>
+<p>最後再做一次「測試版和出貨版」區分。診斷工具能為已經執行的路徑補證據，但不會替所有之後的輸入自動設計契約，也不替你證明結果符合業務需求。出貨時不論是否繼續啟用診斷，都應保留清楚的輸入檢查。驗收的句子應當寫成「這幾類資料在該版本走到這幾條路徑」，而不是「工具沒叫，所以程式永遠沒問題」。這樣另一位工程師換編譯器或換輸入版本時，知道哪些結論要重查，而不用先猜上一位究竟測了什麼。</p>
+<p>若測試本身修改了輸入範圍，把新範圍及其理由一起放進版本紀錄。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html">Clang：UndefinedBehaviorSanitizer</a></li>
+<li><a href="https://eel.is/c++draft/expr.pre">C++ 標準草案：表達式的一般規則</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/addresssanitizer-report/"><small>上一篇</small>ASan 報告先讀哪三段？</a><a href="/series/race-vs-deadlock/"><small>下一篇</small>資料競爭跟死結，不是同一種「卡住」</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

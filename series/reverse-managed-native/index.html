@@ -4,7 +4,39 @@
 <meta property="og:title" content="從 C# 跳去原生 DLL，交界最容易漏掉什麼？"><meta property="og:description" content="用自寫 DLL 回傳固定整數 7。"><meta property="og:url" content="https://npcmike.com/series/reverse-managed-native/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 17 / 20 · 深讀</span></p><h1>從 C# 跳去原生 DLL，交界最容易漏掉什麼？</h1><p class="summary">用自寫 DLL 回傳固定整數 7。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>C# 宣告 → P/Invoke 轉換 → 自製 C 函式 → 值回到 C#</code></pre></figure><p>用自寫 DLL 回傳固定整數 7。先核對 Managed 宣告和原生函式名稱與回傳型別一致，再逐步加入一個整數參數和一個字串。字串編碼、結構布局、布林寬度和釋放責任要明文定義。遇到偶發錯誤，先把測試縮到單一型別，才知道問題出在哪個邊界。 ## 把「可以載入」和「實際被呼叫」分開</p><p>程式裡寫了介面宣告、執行環境解析了函式、原生函式真的走過，這是三個不同的觀察。讀到 C# 宣告的 moment，只能說程式有一個可能透過它呼叫的界面。就算你知道 DLL 已載入，也不能說所有入口都跑過。最容易犯的錯是看到函式名字像 parse，便在筆記裡寫「應用程式每次啟動都會解析」，其實你只見到宣告。</p><figure><figcaption>圖 2 · 文中示意</figcaption><pre tabindex="0"><code>啟動工具 → 顯示兩個選項
-                ├─ 離開 → 無呼叫
-                └─ 測試 → 呼叫 NativeSeven → 回傳 7
-第一次紀錄：兩條路都看到宣告；實際只有第二條路呼叫。</code></pre></figure><p>用自有的 C/C# 練習專案，把這兩條路拆成兩個測試。先跑「離開」路徑，觀察輸出和你加在原生函式入口的純文字測試記錄；再走「測試」，比較原生入口有沒有被記錄。宣告是靜態證據，入口記錄是該次執行的動態證據，兩者留在分開的欄位。沒走過某條路，只能說這一輪沒觀察到，不能保證所有條件下都不會走。</p><p>找到確實有呼叫的路徑後，再檢查交界上互相承諾什麼。先核對函式名稱與整數寬度，接著才核對結構布局、字串編碼和所有權。看到某筆值奇怪時，先讓原生端固定回傳一個容易認出的數字；若固定值正確，再把輸入一個個加回來。這樣排除問題時不必同時懷疑載入、參數和回傳三個地方。</p><h2>小練習</h2><p>在自製原型讓兩個按鈕都能開啟畫面，但只有按「測試」才進原生函式。把返回值從 7 改成 9，重編譯自己的 DLL 後再跑兩路。</p><p>**預期結果：** 「測試」拿到 9 且記錄一次入口；「離開」沒有入口記錄。若兩條路都能在靜態檔裡看見 NativeSeven 的宣告，也不和觀察矛盾。這個例子只能證明目前兩條測試路徑，不能變成其他程式的結論。</p><p><a href="https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-wasm-function-indices/"><small>上一篇</small>Wasm 的匯出名字怎麼對到函式本體？</a><a href="/series/reverse-switch-jump-tables/"><small>下一篇</small>switch 的每個 case 為什麼找不到一個 if？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 17 / 20 · 深讀</span></p><h1>從 C# 跳去原生 DLL，交界最容易漏掉什麼？</h1><p class="summary">用自寫 DLL 回傳固定整數 7。</p><h2>摘要</h2>
+<p>當 C# 宣告和原生函式長得很像，很容易以為兩側已經自動對上。真正的介面契約不只包含函式名字，還包含參數佔多少空間、什麼時候仍然有效、錯誤如何回報，以及誰負責收尾。本文用一個自製函式庫練習讀數值介面，再設計加入指標的版本，把資料交換畫成完整路徑。讀者不需要調查任何現成軟體；只要能手算輸出並清楚列出雙方的約定，就能區分程式的運算有問題，還是你其實沒有把同一種東西交給它。</p>
+<h2>研究問題：名稱對得上，呼叫契約就對了嗎？</h2>
+<p>先想像自己寫了一個簡單的尺寸工具。C 組件提供 area，接收兩個三十二位元無號整數，回傳同一型別的乘積。C# 程式想用它計算小方格面積。在這個案例，左邊宣告了原生匯入，右邊有明確的資料寬度，兩側都不保存指標，也不需要跨過界面釋放記憶體。這種情境適合當基準，因為一次結果不對時，很容易先排除文字編碼、封裝物件等其他候選原因。目的不是用最炫的框架包一層，而是弄清楚你到底承諾了什麼。</p>
+<p>宣告可以分成三欄來讀。第一是解析與載入：函式庫的檔案在不在搜尋範圍、架構和目前行程是否一致，匯出名稱是否正確。第二是值怎麼傳：每個欄位的寬度、正負號、方向，以及函式回傳寬度。第三是責任：記憶體誰提供、誰保留、哪一側讀取錯誤狀態。前面兩欄即使全對，也不保證第三欄對。若函式保留了指標，而呼叫的一側已經調整或釋放它，當前這次回傳正確也不能當成長期安全的保證。</p>
+<h2>操作步驟：從一組可手算的數值開始</h2>
+<p>在有 C 編譯工具及 .NET SDK 的環境，可先從以下 C 語言函式開始。Windows 可以用編譯工具將 C 檔輸出成 DLL，要確認匯出名稱；Linux 則可把示例建成共用函式庫。若沒有相同環境，先把這兩段宣告當作介面圖閱讀，核對哪一側對應哪個寬度即可。選用六和七，可在任何示意圖上直接核對應為四十二，不會讓語言的巨大數值行為干擾本題。</p>
+<pre tabindex="0"><code>#include &lt;stdint.h&gt;
+uint32_t area(uint32_t width, uint32_t height) {
+    return width * height;
+}
+</code></pre><pre tabindex="0"><code>using System.Runtime.InteropServices;
+
+static class Native {
+    [DllImport(&quot;sample_area&quot;, EntryPoint = &quot;area&quot;,
+        CallingConvention = CallingConvention.Cdecl)]
+    internal static extern uint Area(uint width, uint height);
+}
+</code></pre><p>先在兩端各寫一張表：入口名稱 area；寬、高皆為固定三十二位；回傳固定三十二位。此處名稱只是一個定位點，實際還需用工具核對 DLL 的匯出名稱與編譯架構。如果某一側把寬宣告成 C# 的 long，名稱仍可相同，值的表示卻不是同一種寬度。不要用目前碰巧小的輸入掩蓋契約不同。遇到找不到函式庫與找不到入口，先走前面載入的那欄，確認位置、實體檔與匯出名稱；當然也不要把沒有進入函式的錯誤誤診為乘法不正確。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>管理端宣告 → 查找原生模組與匯出 → 將數值依約定傳給原生函式
+  uint × uint             名稱與架構             uint32_t × uint32_t
+    ↑                                                       ↓
+    └───────────────── 原生回傳整數 ──────────────────────────┘
+</code></pre></figure>
+<p>若能自己建置，可先讓 C 與 C# 的呼叫端分別跑六和七。C 端先直接呼叫自身函式，確認四十二；C# 端接著對同樣輸入核對。如果兩邊不同，先不要同時改參數型別與原生函式。比較兩個結果的第一處分歧：是函式還沒找到、在界面收到的值不同，還是收到相同值而回傳處理不同。每次只換一個因素，才知道修正了哪一部分。</p>
+<p>如果採 Linux 路徑，可將 C 片段存為 area.c，用 cc -shared -fPIC area.c -o libsample_area.so 產生共用函式庫。再以 dotnet new console 建自己的測試專案，把 Native 類別放在獨立檔案，主程式呼叫 Native.Area 並輸出數值。先建置專案，將 .so 放到執行時的應用程式目錄，再啟動；或在單次測試命令為該程序指定樣本所在的共用函式庫目錄。不要只看編譯成功就認為程式已經找到原生檔案，這兩個時期的檢查不是同一件事。</p>
+<p>若需 Windows 版本，則以適合該平台的方式明確匯出 area，檔名採用 sample_area.dll，再用該平台的匯出檢視工具確認符號。不同作業系統下先做一次小數值測試，確定彼此描述的是同一組契約。</p>
+<h2>對照實作：加入文字或指標之後</h2>
+<p>把下一個介面設計成接收文字資料。最早要決定的是「參數是一段指向內容的地址，還是一份值的複本」。如果是指向內容，接著寫明長度單位是位元組還是文字，終點由長度還是結束字元決定。用英文字和一個中文字做對照，才能發現長度剛好相同的錯覺。舉例，傳 UTF-8 內容的位元組數，字串「貓」為三個位元組，不是語言介面上看到的字元數一。這一步不必故意傳錯指標；只要對比兩種文字的實際編碼資料，已足夠檢查欄位單位。</p>
+<p>接著問原生端是否會把地址放到全域狀態、排到背景工作，或只在本次函式內讀完。前者需要另外安排資料的有效期與所有權；後者不必讓原生端在回傳後持續重複使用它。寫「讀完就結束」要以實際契約或自製程式內容為依據。若是你自己設計介面，比起留下模糊的「呼叫者處理」，直接提供清楚的釋放函式或讓呼叫者提供並管理緩衝區，通常更容易測試。</p>
+<h2>結果怎麼判讀</h2>
+<p>驗收清單可以列：函式庫成功載入、匯出名字與宣告相符、雙方參數的寬度一致、輸出符合手算。前兩項通過不代表後兩項一定通過。若加入結構體後不如預期，再把欄位位置、對齊及總長度分開核對。若加入回呼，確認呼叫哪一方負責保留可呼叫的物件，以及回呼是否可能發生在本次外部函式返回之後。把每個新因素拆成一項，是為了讓你知道從簡單界面變複雜時，哪個變更造成新問題。</p>
+<p>最後可把函式送錯資料時的回報也當成一個介面。零可能代表計算結果為零，也可能是某個函式約定的失敗標記；若兩種意義都存在，就應使用明確的狀態欄或另一條錯誤回傳通路。別拿某個平台慣用的錯誤欄位當成所有原生函式都會寫入的值。用零乘七作一個正常案例，再選明確由規格拒絕的輸入測錯誤路徑，兩種結果才有理由區分。</p>
+<h2>參考文件</h2>
+<p><a href="https://learn.microsoft.com/en-us/dotnet/standard/native-interop/">Microsoft 原生互通文件</a> 與 <a href="https://learn.microsoft.com/en-us/dotnet/standard/native-interop/best-practices">原生互通最佳做法</a> 說明名稱、封送、字串與資源生命期；使用固定寬度型別時還可對照 C 的 <a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">WG14 N1570 草案</a>。實際案例應核對自己所用的工具鏈與介面文件，不以這個小範例代替原本的函式契約。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-wasm-function-indices/"><small>上一篇</small>Wasm 的匯出名字怎麼對到函式本體？</a><a href="/series/reverse-switch-jump-tables/"><small>下一篇</small>switch 的每個 case 為什麼找不到一個 if？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

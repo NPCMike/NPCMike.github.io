@@ -4,4 +4,38 @@
 <meta property="og:title" content="Mach-O 的 Load Commands 在說什麼？"><meta property="og:description" content="以自製 macOS 終端小程式為例：header 告訴你 CPU 類型和檔案類型，後面的 Load Commands 則像目錄。"><meta property="og:url" content="https://npcmike.com/series/reverse-macho-load-commands/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 03 / 20 · 短讀</span></p><h1>Mach-O 的 Load Commands 在說什麼？</h1><p class="summary">以自製 macOS 終端小程式為例：header 告訴你 CPU 類型和檔案類型，後面的 Load Commands 則像目錄。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>Mach header → LC_SEGMENT_64 → Section 描述</code></pre></figure><p>以自製 macOS 終端小程式為例：header 告訴你 CPU 類型和檔案類型，後面的 Load Commands 則像目錄。例如 LC_SEGMENT_64 會分別描述磁碟與記憶體範圍。練習時挑一個自己的文字字面值，找它在哪個 section，再回頭對應 segment 的兩種範圍。這比先背每種命令的編號有用。</p><p><a href="https://github.com/apple/darwin-xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-elf-segments/"><small>上一篇</small>ELF 的 Segment 跟 Section 差在哪？</a><a href="/series/reverse-little-endian/"><small>下一篇</small>78 56 34 12 是 0x12345678，還是另一個數字？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 03 / 20 · 短讀</span></p><h1>Mach-O 的 Load Commands 在說什麼？</h1><p class="summary">以自製 macOS 終端小程式為例：header 告訴你 CPU 類型和檔案類型，後面的 Load Commands 則像目錄。</p><h2>摘要</h2>
+<p>打開一份 Mach-O 時，工具可能列出動態函式庫、版本資訊、區段與進入點。它們不是一張平坦的欄位表，而是一串接在標頭後面的變長紀錄。本文從一個只回傳零的自製程式開始，讀出標頭告訴你的紀錄總數與長度，再把幾種常見紀錄放到正確的解讀層次。最後用紙上算例確認紀錄如何前進，避免一遇到陌生型別就失去下一條紀錄的位置。目標是看懂工具報表，而不是靠背誦幾個名稱來猜應用程式行為。</p>
+<h2>問題設定</h2>
+<p>拿到一份輸出後，要分清楚三件事：哪條紀錄負責描述載入映射？哪條紀錄指出某種依賴？哪條紀錄只描述建置環境？這三件事都可出現在標頭後面，但不是同一種證據。記錄了某個依賴不等於知道程式會呼叫裡面的哪個函式；記錄了可執行映射不等於知道某條路徑一定被執行。先把所看文件與所做推論分開，再去讀工具印出的細節。</p>
+<p>一個方便的模型如下：標頭是一張目錄封面，封面列出總共有幾張卡、卡片區占多少空間；每張卡有型別與整張卡的長度，下面才排各型別特有資料。即使你不認得某種卡，也能在清楚知道長度及前後界線的情況下，跳到下一張。不能用自己的估計代替檔案中記載的整段長度；變長字串、填充以及不同型別的附屬欄位都會影響下一條紀錄的位置。</p>
+<h2>操作步驟：讀一份自製的單架構映像</h2>
+<p>在裝有 Apple 命令列工具的 Mac，可用下面的小程式。此處指定 arm64，方便使用單一架構映像觀察；其他環境可先閱讀本文的卡片示意，再拿自己建置的 Mach-O 對照。報表結構比特定數字重要。來源文字只需一個回傳零的主函式，不需另外準備 SDK 樣本或複製其他 App 的檔案。</p>
+<pre tabindex="0"><code>printf &#x27;%s\n&#x27; &#x27;int main(void) { return 0; }&#x27; &gt; sample.c
+clang -arch arm64 sample.c -o sample
+file sample
+otool -hv sample
+otool -l sample
+</code></pre><p>先用檔案類型輸出核對這是不是目標架構的 Mach-O。再讀標頭的兩欄：紀錄數目和紀錄總長度。前者不是函式數量，後者不是整個主程式大小。把這兩欄用紙筆記下，然後到長報表，數一數每段開頭的 Load command 編號。遇到含多個 Section 的映射紀錄，不要把裡面的小節也算成新的 Load Command；該紀錄包含自己與附屬資料，層次和外層計數不同。</p>
+<p>接下來選三種紀錄做註解：</p>
+<ul>
+<li>LC_SEGMENT_64 描述一個六十四位元映像的區間，常可看到檔案起點、磁碟大小、記憶體位址、記憶體大小與權限。下方可能接著同一映射內的多個 Section。看它時先畫出檔案和記憶體兩列；不要拿記憶體位址當檔案偏移。</li>
+<li>LC_LOAD_DYLIB 描述一項動態函式庫依賴。最有用的第一行筆記是「映像聲明依賴什麼」，而非「程式會用哪些函式」。若未看到你以為應該出現的依賴，先排除架構、連結方式、不同類型的動態依賴等差異。</li>
+<li>LC_BUILD_VERSION 描述建置平台和相關版本資料。它讓你知道建置目標與版本欄位，並不告訴你目前正在使用哪一部實機。某些較舊的映像可能使用不同型別的最低版本紀錄，所以不存在這個名稱不等於不存在版本資訊。</li>
+</ul>
+<p>再找 LC_MAIN。不要自動把其中的數字當成任何工具顯示的完整行程地址；它有定義自己的進入點欄位，也要在對應的載入關係下解讀。為了練習區分你看到的資料，可以先在筆記寫「進入點欄位、原始值、出處」，然後檢查是否對應到工具的實際入口標記。這比看見「main」幾個字母就直接把數字套進另一個工具更可靠。</p>
+<h2>紙上算例：把變長紀錄走一遍</h2>
+<p>下面給一個純算術的教學模型，數字是人為安排的，不是可載入的 Mach-O。假設卡片區從檔案偏移三十二開始，封面登記三條紀錄、共一百六十個位元組。第一條長七十二，第二條長四十，第三條長四十八。先計算卡片區終點，再順序記下每一張卡的起點和終點。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>偏移     32                104       144            192
+          ├── 紀錄 A：72 ───┤─ B：40 ─┤── C：48 ────┤
+          卡片區起點                               宣告終點
+</code></pre></figure>
+<p>第三條正好結束於一百九十二，而且三條長度總和符合標頭。現在只改第三條的長度為五十六；看一下你畫的區間會如何變化。它會超過宣告終點，因此不能沿著這個長度繼續讀取下一段資料。若改成零，計數循環即使形式上跑完三次，掃描地址也完全沒有從那條紀錄前進。兩個例子對應到不同的資料問題，應留下不同的診斷，而不是把工具印不出來一律歸因於「未知型別」。</p>
+<p>回到原報表，你也可以把每條記錄的長度加總，與標頭總量放在同一欄核對。程式要讀這類結構時，先確認整個卡片區沒超出檔案，再確認每條的共同標頭讀得到、長度至少涵蓋它，最後才把各型別的內容交給對應讀法。這個順序的好處是即使你暫時不懂某一條的語意，也能用清楚的邊界檢查解釋目前讀到了哪裡。</p>
+<h2>結果怎麼判讀</h2>
+<p>本篇在紙上給出能直接核算的區間；工具輸出則是依指令建置後應觀察的項目，不固定哪個地址、哪個版本號或必然有幾條紀錄。編譯器、連結器、SDK 與目標架構都會改變細節。可靠的筆記應寫明「使用哪個自製映像」「觀測哪張表」「用哪些欄位推出這項結論」，而不是只貼整頁報表，再在最後寫一句「大致都懂」。</p>
+<p>遇到通用二進位檔還要先分架構。通用檔本身帶多個切片，切片內的 Mach-O 才是這篇在讀的格式。把外層偏移和切片內偏移寫成不同欄，避免將切片內的一個地址直接當作整個檔案的偏移。若用原本指令分析多架構映像，先確認工具對該檔是否印出每個架構獨立內容，再對照標頭與紀錄；不要把某個架構的總量拿去驗證另一個架構的卡片。</p>
+<p>如果在報表的同一張卡裡看到兩種長度，先寫明一個是卡片本身、另一個是被描述的映射區間。只有前者能用來算下一張卡起點；把映射大小當成步幅，後面即使剛好讀到其他整數也不能採信。</p>
+<h2>延伸閱讀與一手來源</h2>
+<p><a href="https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h">Apple 的開源 Mach-O 標頭定義</a> 可核對 Mach-O 標頭、共同紀錄、Segment 與建置版本的資料結構；讀具體工具欄位時可對照環境內的 otool 手冊。可以另做一個對照案：同一份程式在不同建置目標下各編一次，先把「只讀的結構資訊」整理出來，再比較那些變更哪些能、哪些不能支持你對實際執行狀況的結論。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-elf-segments/"><small>上一篇</small>ELF 的 Segment 跟 Section 差在哪？</a><a href="/series/reverse-little-endian/"><small>下一篇</small>78 56 34 12 是 0x12345678，還是另一個數字？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

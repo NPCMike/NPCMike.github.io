@@ -4,4 +4,48 @@
 <meta property="og:title" content="看得到函式名稱，為什麼看不到參數名？"><meta property="og:description" content="玩具程式裡有個 scale。"><meta property="og:url" content="https://npcmike.com/series/reverse-symbols-and-types/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 10 / 20 · 短讀</span></p><h1>看得到函式名稱，為什麼看不到參數名？</h1><p class="summary">玩具程式裡有個 scale。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>符號表：名稱 → 位址；除錯資訊：型別／來源／作用域</code></pre></figure><p>玩具程式裡有個 scale。工具知道它叫 scale，並不代表知道參數是不是 amount；後者要看除錯資訊或原始碼。反過來，即使函式沒名字，還是能追蹤值怎麼進出。筆記可以寫「確定是乘法；推定第二個參數是倍率」，把觀察與取名分開，才不會讓隊友拿你的假設當規格。</p><p><a href="https://clang.llvm.org/docs/UsersManual.html">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-debug-and-release/"><small>上一篇</small>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</a><a href="/series/reverse-signed-compare/"><small>下一篇</small>FF 跟 01 比，怎麼會有兩個答案？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 10 / 20 · 短讀</span></p><h1>看得到函式名稱，為什麼看不到參數名？</h1><p class="summary">玩具程式裡有個 scale。</p><h2>摘要</h2>
+<p>「檔案有符號」聽起來像除錯器已掌握原始碼，其實只知道有一些名字可供工具查找。知道 assemble 是函式的名字，和知道某個參數叫 quantity、它佔幾個位元組、在某條指令當下放在哪裡，是不同層級的資料。本文用同一個小程式建出三份 ELF 檔，分辨執行碼、符號表與除錯資訊。接著用一個看似合理但錯誤的參數推測，示範有原始型別和沒有原始型別時，筆記的措辭應該怎麼不同。</p>
+<h2>研究問題：名字找得到，能推論到哪一層？</h2>
+<p>編譯器為了把一個檔案引用的名稱接到另一個檔案的定義，可以留下符號紀錄。紀錄通常能標明名稱、符號的類別，以及對應的值或位址條件。這不等於它附上整份宣告，也不表示參數名稱與區域變數的生命期一併存在。除錯格式則另外描述原始位置、型別以及變數位置等線索；它和一般符號表可能共存，也可以獨立地被去除或外置。執行需要的部分動態符號另有用途，且並不是每個函式名稱都會進入動態符號表。</p>
+<p>可以先把問題拆成三問。「哪個地址可用名字定位？」會去找符號或載入資訊。「來源把某個參數宣告成什麼？」要找除錯資料或來源文件。「這次執行到這條指令時它在哪？」還要看該處是否有有效位置描述，或直接追前後值。只有第一問確定時，不用假裝後兩問已經回答。這也是為什麼工具常自動提出猜測的函式簽章，卻不一定和來源宣告一樣。</p>
+<h2>操作步驟：對同一個例子保留不同資料</h2>
+<p>樣本是個簡化的收據函式，回傳兩個整數的加總。故意讓參數名稱帶業務意思，讓讀者比較有與沒有名稱資料時的推理差別。假如參數直接寫成 a、b，即使兩份輸出不同，也比較不容易討論命名帶來的理解價值。</p>
+<pre tabindex="0"><code>unsigned assemble(unsigned item_total, unsigned delivery_fee) {
+    return item_total + delivery_fee;
+}
+
+int main(void) {
+    return assemble(20, 5) == 25 ? 0 : 1;
+}
+</code></pre><pre tabindex="0"><code>cc -O0 -g sample.c -o demo-full
+cp demo-full demo-nodebug
+strip --strip-debug demo-nodebug
+cp demo-full demo-stripped
+strip --strip-all demo-stripped
+
+for f in demo-full demo-nodebug demo-stripped; do
+  printf &#x27;%s\n&#x27; &quot;$f&quot;
+  readelf -sW &quot;$f&quot; | grep &#x27; assemble$&#x27;
+  readelf --debug-dump=info &quot;$f&quot; | grep -E &#x27;item_total|delivery_fee&#x27;
+done
+</code></pre><p>第一步建出含除錯資料的版本，複製後再各自移除資訊。不必在這裡同時開另一級最佳化，否則程式結構本身也可能變掉，難以分辨不同的因素。保留原版是為了日後確認工具是否讀錯檔。若環境沒有 GNU 版本的 strip 或 readelf，就用相同工具鏈文件確認等效選項，不要對其他檔案套這些指令。</p>
+<p>第二步，先看符號表那行，記下 assemble 是否可找到，以及符號被標示為何種類型。再看除錯資訊的查詢結果，確認是否找得到兩個來源參數名。查不到資料也應當是本篇的有效結果，不是需要用另一個網路資源來補齊的缺口。先確認你是在讀這三份成品之一、工具確實走到該條命令，再判斷查無資料代表什麼。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>保留的內容             完整版       移除除錯資訊後     去除一般符號後
+程式行為                 可測             可測               可測
+assemble 名稱            期待有           期待仍有           通常沒有
+兩個來源參數名           期待有           通常沒有           通常沒有
+</code></pre></figure>
+<p>第三步，執行三份自製程式確認都正常以零退出。本篇不要求比檔案雜湊一樣；去除資料後雜湊原本就可以不同。這個對照只證明同一個來源的單一輸入，在本次試驗下例子的結果一致。想確認是否保留同一段機器指令，可以擷取代表性地址區間做比對，但不能把「測到輸出一致」偷換成「每個環境中每條指令都一樣」。</p>
+<h2>結果怎麼判讀</h2>
+<p>假設只能看到 assemble 接收兩個來源，看見加法就猜「第一個是運送費」。即使程式輸出二十五，這個猜測也不能靠一次數值驗證。把費用和商品額對調，加法得出的總數相同。此時可檢查呼叫端哪個值來自費率設定、哪個從商品欄位讀來，或找有名稱的除錯資料作為獨立線索。若仍看不出來，保留「第一個參數」「第二個參數」會比賦予一個無法證明的名稱好。記事時第一句可直接寫「兩個值相加；其業務角色待查」。</p>
+<p>另外，C++ 名稱修飾可能保留類別與某些型別線索，但不是完整的原始碼。解出比較好讀的名字仍不保證看得見原始參數名，也不保證符號所屬的程式版本正確。若手上有額外傳來的符號檔，應核對編譯產物與它是否是同一版本。在地址或檔案明顯不吻合時，寧可先停止貼名稱；把錯版本的符號硬套上，常會比沒有符號更難讀。</p>
+<p>對於應該有除錯資訊卻找不到的變數，也要分開兩種情況。第一種是沒有資料可查，這可能是本次部署本來就未附上。第二種是變數在描述中存在，但當前指令的位置沒有可用的具體值。後者常見於較高最佳化，但不必從除錯器的一條訊息推定是唯一原因。可回去看該變數的有效區間與目前停點，換到實際使用值的指令附近，再比較畫面。如果同一個值在不同區段由不同暫存器接手，記用途比全程套一個暫存器名可靠。</p>
+<h2>筆記練習</h2>
+<p>做一張兩欄小卡，左欄是「工具回報的事」，右欄是「你想據此推出的事」。例如左邊寫某符號是一個函式，右邊只寫由此可定位函式入口，不要加上「所以參數是兩個無號整數」。若左邊另有來源型別的記錄，才在右欄補上這項資訊。重做一次時改拿去除一般符號的版本，應能把原本的證據刪掉而保留從指令查到的部分。這種寫法讓拿到不同建置成品的人能看懂哪些結論還站得住。</p>
+<h2>這次比對的實測</h2>
+<p>這次以本機 C 編譯器建置後，完整版的符號列看得到 assemble，除錯資料也找到兩個具名參數。移掉除錯資料的版本仍看得到同名函式和一樣的符號值，但讀不到兩條參數名；移除一般符號後則沒有該條函式名。三份檔執行時的退出碼皆為零。本次報告沒有用某個除錯器一步一步檢查參數實際儲存處，因此不能由這組輸出推論每個暫存器何時留了什麼。</p>
+<p>也可以反問：看到完整版同時有名稱與參數名，到底能不能證明某一行確實跑過？不行。三份檔的資訊表都是執行前就存在的描述，和實際控制流不是同一份證據。如果需要確認呼叫確實發生，可在自製程式增加一個外部可見的記錄點，再以同一輸入比對記錄。如此便能避免拿靜態名字替代實際執行，而不必為了第一個問題把所有工具輸出一次混在一起。</p>
+<h2>參考文件</h2>
+<p><a href="https://dwarfstd.org/">DWARF 官方標準</a> 說明來源型別與位置資訊的描述方式；<a href="https://sourceware.org/binutils/docs/binutils/strip.html">GNU strip 手冊</a> 可核對各種移除選項的作用；<a href="https://refspecs.linuxfoundation.org/elf/gabi4+/ch4.symtab.html">System V ABI 符號表</a> 可確認基本符號紀錄包含哪些欄位。這三種資料各回答不同問題，對照閱讀比單獨背一張縮寫清單更有用。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-debug-and-release/"><small>上一篇</small>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</a><a href="/series/reverse-signed-compare/"><small>下一篇</small>FF 跟 01 比，怎麼會有兩個答案？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

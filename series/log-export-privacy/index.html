@@ -4,4 +4,36 @@
 <meta property="og:title" content="拿日誌去問人之前，先整理能分享的副本"><meta property="og:description" content="保留可比對的識別符，同時避免原始資料流出。"><meta property="og:url" content="https://npcmike.com/series/log-export-privacy/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 15 / 20 · 短讀</span></p><h1>拿日誌去問人之前，先整理能分享的副本</h1><p class="summary">保留可比對的識別符，同時避免原始資料流出。</p><p>日誌裡不只有帳號名，也可能藏完整路徑、識別資訊或請求中的秘密。先釐清外部協作者實際需要什麼：若只需比對事件順序，未必需要使用者姓名。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>受控原件 → 欄位審查 → 可分享副本</code></pre></figure><p>把內部假想主機名一致替換成 HOST-A、HOST-B，保留對照表於受控位置。分享的人再核對一次自由文字和附件 metadata；有固定欄位的遮罩不保證自由文字也乾淨。</p><p>延伸閱讀：<a href="https://csrc.nist.gov/pubs/sp/800/61/r3/final">NIST 事件應變指引</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/chain-of-custody/"><small>上一篇</small>證據交接表，重點是讓後來的人能驗證</a><a href="/series/scope-hosts-accounts/"><small>下一篇</small>一台電腦的告警，何時該擴大到帳號與其他主機？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 15 / 20 · 短讀</span></p><h1>拿日誌去問人之前，先整理能分享的副本</h1><p class="summary">保留可比對的識別符，同時避免原始資料流出。</p><h2>摘要</h2>
+<p>把日誌貼到技術群組，別人確實能更快幫忙，但你可能同時送出了帳號、路徑、存取用的參數和組織內部名稱。有時不是資料正文洩漏，而是你沒看到匯出的其他欄位、試算表分頁或原始附件。本文用虛構日誌示範一個實作：先明確寫下外部協助者真正要回答的問題，再用欄位白名單和一致化代號做一份獨立的分享版，最後驗收資訊有沒有在必要的範圍內保留。</p>
+<h2>背景與研究問題</h2>
+<p>假設你想問：「同一台設備為什麼一分鐘內重複出現三次程式啟動告警？」外部協助通常需要知道這三次是否為同一設備、同一類事件、相隔多久、結果有何差異。未必需要知道真正的裝置名稱、整份命令列、內網位置和使用者名稱。很多人會拿原始匯出檔開始用文字取代，刪掉明顯的電子郵件，卻不小心保留完整使用者目錄或重複出現在其他欄位的識別。我的選擇是先列本案必要欄位，再從空檔重建允許出去的副本。輸出後有幾欄是事先決定的，就比較少靠肉眼去捕捉意外欄位。</p>
+<p>匿名代號能保留「是否是同一個對象」的資訊，但一份報表仍有可能被重新辨認。譬如一個很少見的行為組合、精確到秒的營運時間、特定職位加上一個區域，朋友也許一眼看得出是誰。要依目的選擇相對時間和粗粒度分組，而不是覺得只要把姓名拿掉就能公開。這篇的問題只關心時距和設備一致性，所以用相對分鐘即可，並不追求讓外部人員重建完整事故。</p>
+<h2>實作練習：從一張空表開始</h2>
+<p>建立兩份試算表或文字檔，分別標成「合成原資料」和「分享版」。下面是教學輸入，不包含真的密鑰、私人帳號或服務地址。真實事件中，原始資料應放在授權位置，不能為了訓練直接搬到教學目錄。先從副本挑出一小段只涉及目標問題的時間，不把同一設備當天的所有記錄一起送出。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>13:40 DEV-ORANGE    user-a   start  OK     C:\Users\user-a\Notes\a.txt
+13:41 DEV-ORANGE    user-a   start  Retry  C:\Users\user-a\Notes\b.txt
+13:41 DEV-ORANGE    user-a   start  Retry  C:\Users\user-a\Notes\c.txt
+13:42 DEV-PURPLE    user-b   stop   OK     C:\Users\user-b\Notes\d.txt
+</code></pre></figure>
+<p>先訂出允許的欄位：相對分鐘、設備別名、事件種類、結果。真正需要比對執行個體時，也可以再提供自己製造的行程代號，本例沒有這個資料就不要補造。原始設備名稱分別對應短代號 A、B，映射表另留在授權的空間。不要將它附在分享版；外部只需要知道三列是否來自同一代號，不需要把代號換回設備名。如果同一份分析中還有圖與文章，所有分享的物件都必須採一致的代號，免得看起來同一件事卻變成兩台。</p>
+<figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>分鐘  設備  種類   結果
+0     A     start  OK
+1     A     start  Retry
+1     A     start  Retry
+2     B     stop   OK
+</code></pre></figure>
+<p>第一次輸出後，先檢查它能不能解答問題。你保留了設備、種類、相對時間，因此仍能指出 A 一分鐘內三次啟動相關記錄，其中兩次結果是重試。但這個摘要不足以確定是否為同一個行程或同一位操作者。如果外部專家要求進一步關聯，要問需要的是可穩定比對的匿名程序代號，還是真的需要使用者身分。能用代號的情況不要順手放回整份命令列。若為了釐清時間順序需要更細解析，可在不透露實際日期的情況下使用相對秒數，然後說明每個時距被如何計算。</p>
+<h2>第二次驗收：檢查你真正要發出的檔案</h2>
+<p>這一步不能只看內建預覽。打開最終匯出的那一份，核對所有欄位、總列數和被納入的工作表。若選擇純文字，查看原始位元內容或至少在普通編輯器裡用搜尋檢查原始代號、目錄片段、公司網域和原本不該離開的識別詞。不建議為了檢測而把真正的秘鑰複製到無關工具，只要用本練習中已知的替身即可觀察。若是含圖文件，檢查圖中的標題、座標和檔名；如果圖片是螢幕截圖，視窗的另一半也可能含日常通知。能選純文字就不要在同一檔案塞一張不必要的畫面。</p>
+<p>有新版分享資料時，重新做檔名與內容驗收，以免發出上一版。若要給外部人員一份連結，先確認連結只讓預期讀者存取，而不是任何知道網址的人都能讀。也要核對版本歷程是否仍有原始資料。反覆覆寫同一個已分享的檔案時尤其要小心，即使目前的頁面看不到舊文字，外部人員不一定沒有看舊版的權限。較好做法是建立一份乾淨的新分享物件，並用明確的檔名說明它從哪一類資料加工而來，但不暴露未公開的案件位置。</p>
+<h2>判讀和練習對照</h2>
+<p>把這份副本交給第三位同學，只讓他用分享版回答三個問題：哪台代號有重試、重試集中在何時、原始登入者叫什麼。他前兩題應可回答，第三題應答「資料未提供」。若他能答出第三題，你就失去了最初的隱私目標；若第一題也答不出，代表你移除了有用的關聯。確認輸出效果時用這種對照題會比單看「欄數變少」可靠。再試著用一份更小的資料只保留 A 的三列，看看沒有對照設備時是否仍能回答原題。如果能，第四列便沒必要帶出去。</p>
+<p>外部建議若依賴原來不該透露的資料，先走內部授權途徑，或請對方描述需要觀察什麼，再由有權的人執行查核，只分享結論。安全溝通不是把所有敏感欄位拿掉就結束。你要在保存證據完整度、外部可理解性及資料最小化之間，對每個欄位做出有依據的選擇。這份小練習最後留下兩份成果，原始資料與分享副本應該是各自可識別、各自受管理的物件。</p>
+<p>去識別化的比對表值得設定保管期限及查閱角色。如果未來不用再回接到原裝置，依組織政策處理，不把映射表偷偷留在自己的下載目錄。映射資料若散出去，原先的匿名代號便失去大部分價值。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://csrc.nist.gov/pubs/sp/800/92/final">NIST SP 800-92：Computer Security Log Management</a></li>
+<li><a href="https://csrc.nist.gov/pubs/sp/800/188/final">NIST SP 800-188：De-Identifying Government Datasets</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/chain-of-custody/"><small>上一篇</small>證據交接表，重點是讓後來的人能驗證</a><a href="/series/scope-hosts-accounts/"><small>下一篇</small>一台電腦的告警，何時該擴大到帳號與其他主機？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

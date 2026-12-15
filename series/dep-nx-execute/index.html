@@ -4,6 +4,44 @@
 <meta property="og:title" content="DEP／NX 在保護什麼？跟唯讀有什麼差別？"><meta property="og:description" content="能寫、能讀和能執行是不同的權限，並非有記憶體就能執行。"><meta property="og:url" content="https://npcmike.com/series/dep-nx-execute/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 15 / 20 · 短讀</span></p><h1>DEP／NX 在保護什麼？跟唯讀有什麼差別？</h1><p class="summary">能寫、能讀和能執行是不同的權限，並非有記憶體就能執行。</p><p>看桌面工具的程序映射時，讀寫頁裡可能是圖片快取，讀執行頁才通常是程式碼。DEP 的重點是限制在不應執行的頁上執行程式，不會阻止合法程式碼誤讀或誤寫資料。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>一般資料頁：讀／寫
-一般程式碼頁：讀／執行
-資料不可執行：阻止把該頁當程式執行</code></pre></figure><p>整理發版安全設定時，把「主要可執行檔的部署保護」和「程式讀寫邊界驗證」分成不同檢查項目，兩者都要做。不要把平台顯示啟用 DEP 當成程式沒有缺陷的證明。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/windows/win32/memory/data-execution-prevention">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/guard-stack-canary/"><small>上一篇</small>Stack canary 是警報器，不是記憶體安全本身</a><a href="/series/aslr-pie-distinction/"><small>下一篇</small>ASLR 和 PIE 是同一件事嗎？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 15 / 20 · 短讀</span></p><h1>DEP／NX 在保護什麼？跟唯讀有什麼差別？</h1><p class="summary">能寫、能讀和能執行是不同的權限，並非有記憶體就能執行。</p><h2>摘要</h2>
+<p>看到資料區「不可執行」和「不可寫入」時，很多人以為只是兩種描述同一件事的說法。實際上，兩者約束的是完全不同的允許動作。一段資料可以讀寫卻不允許成為指令；程式碼通常可執行和讀取，但不允許隨意寫入。本文用一份只有兩筆計算的小型程式建立靜態檔案證據，區分讀、寫、執行三個權限的用途，並解釋為什麼不能光看一個檔案的安全標記就聲稱所有執行階段記憶體都符合期待。</p>
+<h2>研究問題</h2>
+<p>作業系統說某頁不可執行，是否等同任何函式都不能修改其內容？反過來，某一塊是唯讀，為什麼還能在那裡執行程式？我們的對照以同一份成品中的程式碼、只讀常數、可寫狀態三類資料出發。先查成品寫出的載入描述，再把每種功能的必要權限拿來核對。驗收不執行資料內容、不探索機制繞過，重點在辨認報告從哪一層拿到資訊，以及合理的產品政策是否與成品相符。</p>
+<h2>原理：三個許可欄位</h2>
+<p>讀取讓機器取得某段記憶體的內容；寫入讓它更新內容；執行則在程式流程以該位址作為來源時，允許把內容取作指令。三個字母通常寫成 R、W、X，但每個平台對所有組合的細節未必一樣。作業系統透過頁面的權限描述交給硬體執行，監控工具則用自身介面將它呈現出來。不要把某一種工具顯示的粗粒度標籤套用到每個環境；查證時要同時留下平台、物件類型和觀察時刻。</p>
+<p>不可執行防護的意思是把一般資料區和程式碼的運行角色分開。它不負責阻止所有不應出現的寫入，尤其當某個資料區因為產品需要而本身可寫時。恰好相反，程式可能必須改變這塊資料來完成合法工作。要防止不該發生的數據改動，還需由程式碼層的長度檢查、資料結構和常規隔離控制處理。若某個區域具唯讀性質，它也不一定就是執行區：常數字串、查表資料與報表名稱通常只供讀，不會轉為程式流程。這些差異都能從「這個產品究竟需要這塊資料做什麼」來解釋。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>一般程式碼：R + X，負責執行流程
+只讀常數：   R，提供報表名稱或查表項
+普通狀態：   R + W，保存合法更新
+資料區 NX： 不予執行；與能不能寫入是兩個欄位
+</code></pre></figure>
+<h2>操作步驟：先看成品如何描述預期載入</h2>
+<p>把下列安全範例存作 permissions.c，用 Linux 的 GCC 或相容工具鏈編譯。程式以普通函式做加總，更新全域的狀態欄，讀取固定標籤後印出結果。它不配置特殊可執行資料、不修改頁權限，也不依賴外部輸入。先記錄建置工具版本和執行結果，再查 ELF 程式標頭；重點是 LOAD 欄位所描述的映射，不只看 section 的名稱。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+
+const char label[] = &quot;counter&quot;;
+int active = 1;
+
+int main(void) {
+    active += 2;
+    printf(&quot;%s: %d\n&quot;, label, active);
+    return active == 3 ? 0 : 1;
+}
+</code></pre><pre tabindex="0"><code>cc -g -O0 permissions.c -o permission-map
+./permission-map
+readelf -W -l permission-map
+</code></pre><p>預期印 counter: 3，建置資訊以這次本機產物為準。將 readelf 的各個 LOAD 程式標頭與工具底下的 section-to-segment 對照一起看。不要只看第一個 LOAD：最前面常包含檔頭、唯讀資料，不一定是程式碼。依照工具輸出找可執行的段，再找負責程式狀態的可寫段，最後把常數放在哪裡連到對應區域。一份工具的輸出可能用 E 代表可執行，而不是 X；它是本文介紹的同一類權限概念，顯示字母因工具不同。若專案有自訂的連結配置，構造也可能不同，所以報告要保留實際標頭，不使用圖示猜座標。</p>
+<p>同一份檔還可能看到 GNU_STACK 標記。在本實驗檢查它是否要求執行堆疊，將結果寫成「這份產物對堆疊提出什麼請求」。不要把它當作整個程序目前的記憶體映射清單：動態函式庫、配置器、載入時設定、其他 API 授權的區域，都不一定能由成品的單一標記完全表達。若你只有編譯結果，應回答編譯層的證據；若手上真的有自己的程序現場，則以當下頁權限的紀錄回答現場問題，不拿靜態推論假裝已看過執行態。</p>
+<h2>結果怎麼判讀</h2>
+<p>拿三類資料對照問一句「少了哪個權限，產品功能會失效？」一般程式碼至少需要可以被取作指令；純常數只需能讀；全域計數必須能更新。若讀者看到「常數也不是執行區」而問那程式怎麼讀，回頭看讀和執行的區別即可。反過來，若產品政策要求一般資料不執行，而受檢成品中某個資料段看起來要求了執行，下一步是核對它是哪個段、由什麼連結設定產生、是否來自符合特定需求的模組，再決定是否調整。不能只憑一條報告斷定發生過安全事件。</p>
+<p>做第二次實驗，只將計數增加量由二改成五。輸出的值預期由三改成六，而程式碼、常數、可寫狀態各自需要的權限角色不變。若程式段的位置或檔案大小跟著變化，並不代表某個權限也必須改變。請在表裡另外一欄記實際標頭與檔案內相對位置，不要求和第一版完全相同。兩次比較要建立的證據是「內容和權限可以獨立驗證」：一個功能值改了，不等於整個程序突然需要額外權限。</p>
+<h2>實務交班</h2>
+<p>將你蒐集的證據明確分為建置旗標、成品請求、執行時現況、工具推論。對 Windows DEP 做同樣的審查時，也應查適用的作業系統文件與該程序的執行政策；不要照抄 ELF 欄位去判斷 Windows 檔案。若收到報告說「資料執行被拒絕」，先確認報告是拒絕執行還是拒絕讀寫，再核對事件位置屬於哪類區域。就算看見產品內某個流程需要即時產生代碼，也不該憑印象將其他資料的執行權限放寬。由負責元件解釋預期權限和行為，讓測試環境留下能支援這項判斷的觀察，才是這個題目真正能帶回實際工作的做法。</p>
+<p>規劃回歸檢查時，讓維護者先寫出各區用途，再核對工件裡的權限，避免看著既有輸出事後補一個合理故事。若再加新的記憶體用途，應先定義預期用途與最少所需權限，測試也要隨功能一起更新。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/en-us/windows/win32/memory/data-execution-prevention">Microsoft Learn：Data Execution Prevention</a></li>
+<li><a href="https://sourceware.org/binutils/docs/binutils/readelf.html">GNU Binutils：readelf</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/guard-stack-canary/"><small>上一篇</small>Stack canary 是警報器，不是記憶體安全本身</a><a href="/series/aslr-pie-distinction/"><small>下一篇</small>ASLR 和 PIE 是同一件事嗎？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

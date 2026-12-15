@@ -4,5 +4,68 @@
 <meta property="og:title" content="兩個 Mod 都改同一件裝備，誰說了算？"><meta property="og:description" content="讓載入順序固定，衝突能查得到原因。"><meta property="og:url" content="https://npcmike.com/series/mod-load-order/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 04 / 20 · 短讀</span></p><h1>兩個 Mod 都改同一件裝備，誰說了算？</h1><p class="summary">讓載入順序固定，衝突能查得到原因。</p><p>「最後讀到的檔案贏」看似簡單，其實只要兩台機器的檔案列舉順序不同，同一組 Mod 就能玩出兩套數值。改成根據依賴及明確順序載入，平手再用固定 ID 排序。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>基礎資料
-  ↓ Iron Balance（12）→ Easy Mode（8）→ 最終值 8</code></pre></figure><p>假設 Iron Balance 把鐵劍改成 12 點，Easy Mode 改成 8 點。診斷頁直接印出「12 來自 Iron Balance，8 來自 Easy Mode」，並標記勝出的版本。遇到 A 依賴 B、B 又依賴 A，要拒絕載入而不是猜一個。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-asset-address/"><small>上一篇</small>目錄搬家之後，角色貼圖為什麼全白？</a><a href="/series/mod-save-migration/"><small>下一篇</small>更新 Mod 後，舊存檔別用刪除解決</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 04 / 20 · 短讀</span></p><h1>兩個 Mod 都改同一件裝備，誰說了算？</h1><p class="summary">讓載入順序固定，衝突能查得到原因。</p><h2>摘要</h2>
+<p>自製單機遊戲《沿岸工坊》允許玩家裝入數個資料型模組。甲模組把工作手套的耐久改成二十，乙模組把它改成五十。玩家沒換任何檔案，只換了載入順序，看到的手套就不一樣。這篇把模組的相依關係、衝突和裁決分開，做一個最小的合併器，讓玩家看得見每個值是怎麼來的。</p>
+<h2>研究問題：為什麼照資料夾排序不夠？</h2>
+<p>原型通常先列出資料夾，讀到檔案就把字典合進去。五分鐘可以做完，但它混在一起決定了三件事：先讀誰、後讀誰，以及發現兩份資料不一致時要不要回報。Windows 上解壓順序跟另一台機器不一樣，玩家可能遇到不同結果。即使改成字母排序，結果的確比較穩定，玩家仍看不出某個值為什麼由名稱比較晚的模組拿走。如果這個模組又依賴名稱較晚的套件，字母順序甚至會讓相依項目在使用者之前才初始化。</p>
+<p>這裡採用一個容易教也容易檢查的政策：依賴關係先決定哪些順序不合法；同一批在當下可以處理的模組，用穩定的模組識別碼排序；同欄位的修改則保留最後一筆，且記下每一筆來源。字母順序只是讓結果一致，不代表字母比較大的作者比別人正確。若物品價格或關卡條件不適合默默改掉，正式作品可以要求玩家顯式選定獲勝模組。</p>
+<h2>資料模型：一筆修改盡量只動一個欄位</h2>
+<p>手套原本有材質和耐久兩格。甲只要改耐久，就只提供耐久。整份物品覆寫的缺點，是會不小心把乙模組合法新增的材質蓋掉。巢狀設定、數組合併、刪除欄位是另外一個設計問題；本文先把可更改項目表示成「物品鍵、欄位鍵、值」，用固定的合併規則練習。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>原版：gloves.durability = 12
+                        ↓
+模組 A：寫 20 ───────→ 暫存結果 20，記下 A
+模組 B：寫 50 ───────→ 最終結果 50，記下 B
+                        ↓
+玩家檢查：12（原版）→ 20（A）→ 50（B）
+</code></pre></figure>
+<p>實作要把原版值也寫進履歷，不然「這個欄位沒在模組裡出現」和「這個模組把它改成和原版同樣的值」會混在一起。兩筆一樣的值是否顯示為衝突，則可以另作判定，並不會影響載入順序。</p>
+<h2>實作：先排序，再把修改套到暫存資料</h2>
+<p>以下程式可放進 <code>merge_mods.py</code> 用 Python 3 執行。輸入是在檔案內建立的合成資料。先把已載入的模組保存在集合中，每輪只挑相依全部就緒的一批；批內按識別碼排序。第二步才分欄套用修改，履歷不會寫回基礎資料。</p>
+<pre tabindex="0"><code>def arrange(mods):
+    for name, mod in mods.items():
+        absent = set(mod[&quot;needs&quot;]) - mods.keys()
+        if absent:
+            raise ValueError(f&quot;{name} missing {sorted(absent)}&quot;)
+    queue = set(mods)
+    order = []
+    done = set()
+    while queue:
+        ready = sorted(n for n in queue if set(mods[n][&quot;needs&quot;]) &lt;= done)
+        if not ready:
+            raise ValueError(f&quot;cycle among {sorted(queue)}&quot;)
+        order.extend(ready)
+        queue.difference_update(ready)
+        done.update(ready)
+    return order
+
+def merge(base, mods):
+    history = {key: [(&quot;base&quot;, value)] for key, value in base.items()}
+    for name in arrange(mods):
+        for key, value in mods[name][&quot;edits&quot;].items():
+            if key not in base:
+                raise ValueError(f&quot;unknown field: {key}&quot;)
+            history[key].append((name, value))
+    return history
+
+base = {&quot;gloves.durability&quot;: 12, &quot;gloves.color&quot;: &quot;navy&quot;}
+mods = {
+    &quot;b&quot;: {&quot;needs&quot;: [&quot;a&quot;], &quot;edits&quot;: {&quot;gloves.durability&quot;: 50}},
+    &quot;a&quot;: {&quot;needs&quot;: [], &quot;edits&quot;: {&quot;gloves.durability&quot;: 20}},
+}
+print(merge(base, mods))
+</code></pre><p>在這個例子裡，把字典的兩個鍵交換，預期結果仍是原版、甲、乙；因為乙需要甲，不可能先被處理。接著把甲的 <code>needs</code> 改成 <code>[&quot;b&quot;]</code>，便形成兩個模組互等的環，程式會在排序階段報錯，還沒開始套用資料。若把乙的相依寫成不存在的 <code>&quot;c&quot;</code>，錯誤會先指出缺哪個模組，而非把這個情況和環形相依混為一談。再用一份完全沒改顏色的資料執行，可以確認顏色欄位的履歷仍只有原版。</p>
+<h2>如何讀結果：順序一致不等於資料正確</h2>
+<p>履歷能回答「哪一個模組的值生效」，但它不會告訴你耐久五十多不多。如果原遊戲的內部值域是零到四十，合併器仍可能把五十照抄。做正式模組接口時，可以在套用前先驗證資料型態，合併後再檢查遊戲需要成立的規則。舉例而言，一個模組把工作手套改成雨具，另一個把雨具設定成只在下雨有效；資料各自有合法型態，但並不是每場關卡都有下雨。這類跨欄位影響需要在合併後用實際場景測試。</p>
+<p>只要報錯，遊戲設定畫面就要把待套用清單和目前生效清單區分開。假如一份新清單有錯，不要把已經正常運作的那份也清掉。可以將新清單先帶進暫存資料，整套檢查完畢後才進入遊戲；玩家仍看得到出錯模組的名稱，在設定裡取消勾選即可，不必手動拆檔。多人開發時也容易對照：貼一份模組識別碼、版本和結果履歷，就能說清楚看到的手套為什麼有那些數值。</p>
+<p>如果兩個模組會因為翻譯檔或材料新增而互相依賴，不宜讓「想覆寫某個值」成為建立虛假依賴的理由。依賴代表沒有那份資料我就不能動；覆寫則只是多份資料同時對一個欄位表態。在模組說明把兩件事混寫，下一個維護者很難判斷究竟是把套件補齊就會運行，還是一定要更換兩者的優先次序。</p>
+<p>有一個很實用的延伸是把排序紀錄和最終數值做成獨立的版本快照。假設測試員說上週的手套耐久是二十，本週變成五十。只看目前遊戲畫面，很難分辨是模組順序變了、上游模組改了數值，還是這次遊戲本體使用了另一份設定。把兩次的模組版本和物品履歷並排，就可能看到本週多裝了乙，而不是甲的數值自行變動。若團隊在每一次發行都留下這份紀錄，下一次收到玩家回報就能先對差異，毋須在所有裝備上重跑一輪。</p>
+<p>測試還可以故意把兩個互不依賴的模組名稱對調。這樣可以檢查程式是否真的用模組識別碼做最後裁決，而不是沿用字典插入順序。這個案例的目的不是長期把名稱當優先權，而是精確卡住目前政策。一旦產品改成讓玩家明訂優先權，就應同時改掉這個測試，並帶入一個優先權相同的案例檢查次要排序方式。對合併器來說，兩次輸入相等就該得出同一份結果；對玩家來說，則要讓設定畫面跟說明文件把同一套規則講清楚。</p>
+<p>最後留意多輪排序在數量很大時會重掃所有未處理的條目。二三十個單機內容包不太需要為這點優化；若規模擴張到大量內容包，可改用標準函式庫的拓撲排序工具，仍要額外保證同一批就緒條目的次序固定。</p>
+<h2>結論</h2>
+<p>載入順序要有一個團隊可以敘述的答案，不能只依賴作業系統列檔案時碰巧給的順序。先排除缺少依賴與環，再用穩定規則合併，保留欄位履歷。最後把履歷交給可以判讀的人，才知道哪個資料變更值得保留、哪一次衝突需要在發行前修正。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/graphlib.html#graphlib.TopologicalSorter">Python 文件：graphlib.TopologicalSorter</a></li>
+<li><a href="https://docs.python.org/3/library/stdtypes.html#set-types-set-frozenset">Python 文件：集合型態</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-asset-address/"><small>上一篇</small>目錄搬家之後，角色貼圖為什麼全白？</a><a href="/series/mod-save-migration/"><small>下一篇</small>更新 Mod 後，舊存檔別用刪除解決</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

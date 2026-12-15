@@ -4,8 +4,44 @@
 <meta property="og:title" content="x64 的前四個參數去哪了？"><meta property="og:description" content="看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。"><meta property="og:url" content="https://npcmike.com/series/win64-abi/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 01 / 20 · 深讀</span></p><h1>x64 的前四個參數去哪了？</h1><p class="summary">看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。</p><p>假設函式把四個整數座標包成一個矩形。若從函式入口只看到幾次暫存器搬運，不代表參數不見了。Windows x64 的前四個整數參數通常按位置放在 RCX、RDX、R8、R9；浮點數依位置對應 XMM0–XMM3。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>呼叫前：RCX=a  RDX=b  R8=c  R9=d → call f
-被呼叫端：從暫存器接收前四個整數參數</code></pre></figure><p>呼叫前標記每個暫存器最後一次賦值，再看函式如何使用它。不必先替每一個堆疊槽猜名字。呼叫者保留的 shadow space 是 ABI 規約，不等於四個參數已經寫進記憶體。</p><h2>拿一個乾淨的函式練習</h2><p>假設你的桌面小工具有一個 DrawRect 函式，四個整數參數是左上角和尺寸。測試值選 x=11、y=22、w=33、h=44，別一口氣都傳 0，否則很難核對順序。在自有的未最佳化版本停在呼叫指令前，先核對 RCX、RDX、R8、R9 的低 32 位元是否依序呈現用來區別的值，再單步進入。參數進函式後可能被複製到其他暫存器或堆疊槽，這只是函式為了接下來的步驟安排位置，並不表示呼叫規約改了。 如果開啟最佳化後看不到這次呼叫，先確認函式有沒有被內聯。也要把「呼叫點」和「暫存器進入下一個函式之後的值」分開：有些暫存器能在新呼叫中被覆寫，等程式停在更深的函式再回頭看，看到的未必是本來那四個值。</p><figure><figcaption>圖 2 · 文中示意</figcaption><pre tabindex="0"><code>DrawRect(11, 22, 33, 44)
-                ↓
-呼叫前    ECX=11 EDX=22 R8D=33 R9D=44
-函式內    可能把 w、h 放在不同的暫存器或堆疊槽</code></pre></figure><p>**練習：**把第三個參數改成固定的浮點型別，再用一般、非可變參數的函式簽名核對。先猜位置，再對照官方表格。答案是第三個位置對應 XMM2，而不是因為它是第一個浮點數就擠進 XMM0。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/sysv-vs-win64/"><small>下一篇</small>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 01 / 20 · 深讀</span></p><h1>x64 的前四個參數去哪了？</h1><p class="summary">看 Windows x64 反組譯時，先看呼叫前的暫存器，不要在堆疊上硬找。</p><h2>摘要</h2>
+<p>在 Windows 上讀一段六十四位元程式，最容易白花時間的地方，是從堆疊裡尋找明明還在暫存器裡的資料。反過來，看到呼叫之前有暫存器被寫入，也不代表那個值就是參數。判讀的關鍵在於把兩個問題拆開：呼叫慣例規定值應該交到哪裡，以及這一次呼叫實際交付了什麼值。本篇使用一個計算商品小計的範例，先驗證位置，再加入浮點參數，觀察為什麼「第一個浮點數」不一定走第一個浮點暫存器。</p>
+<h2>研究問題</h2>
+<p>一個函式有五個參數時，前四個是否都在暫存器、第五個是否一定從堆疊讀取？第一個問題必須先講清楚資料類型與呼叫慣例，第二個則要區分「呼叫當下的交付位置」和「函式執行一段時間之後的位置」。以下討論 Windows x64 的預設慣例，只看宣告固定參數且原型可見的普通函式。這樣做是為了把位置數量和資料表示這兩件事分開，不讓結構體、可變參數和其他慣例混入同一個觀察。</p>
+<h2>背景：位置跟型別各回答一件事</h2>
+<p>請把函式宣告從左往右切成四個格子，再把每一格連到自己的整數或浮點暫存器。第一格配對整數暫存器 RCX 和浮點暫存器 XMM0，第二格配對 RDX 和 XMM1，第三格配對 R8 和 XMM2，第四格配對 R9 和 XMM3。一般整數與指標走該格的整數路線，普通浮點參數走浮點路線。第五格開始改走堆疊。這是依參數出現的位置選路，不是替整數與浮點數各排一次隊。如果第二格指定浮點數，就算第一格完全沒有浮點數，仍然應該先看 XMM1 而不是 XMM0。</p>
+<p>還有一塊很常被誤解的區域叫 shadow store。呼叫端預留四個八位元組格子，供被呼叫端在需要時保存某些傳入暫存器。預留不是寫入；除非確實看到存值，不能把那些位元組解釋成原本的四個參數。這不是小差異：若用錯了觀測時機，先前函式留下的舊值也可能長得像人為準備的輸入。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>參數位置     1        2        3        4         5
+整數路線    RCX      RDX      R8       R9       stack
+浮點路線    XMM0     XMM1     XMM2     XMM3     stack
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>先寫一個固定原型，其功能只是用整數加總，也刻意讓五個測試值彼此不同。下例使用 Visual Studio 開發者命令提示字元中的微軟編譯器。指令須執行於空資料夾，檔名為 quote.c；它只輸出編譯結果，不必安裝除錯器或執行程式。</p>
+<pre tabindex="0"><code>__declspec(noinline)
+int subtotal(int product, int postage, int tax, int fee, int coupon) {
+    return product + postage + tax + fee - coupon;
+}
+int main(void) {
+    return subtotal(31, 43, 57, 69, 11) == 189 ? 0 : 1;
+}
+</code></pre><pre tabindex="0"><code>cl /nologo /Od /FAcs /Faquote.asm quote.c
+</code></pre><p>打開組合語言清單，找出 main 內交出控制權給 subtotal 的呼叫。先把這一行當作觀察點，用紙畫五格，不要從外觀看起來最熟悉的暫存器開始猜。往前看四個暫存器最後一次得到的值，對照源碼中五個整數。三十二位元整數可能以較窄的暫存器名稱呈現，像 ECX 或 R8D；這是同一個暫存器的低位部分，仍然對應那個參數格。最後記第五格是從哪個堆疊位置交出，而不是把清單裡第一個堆疊寫入當成第五個參數。</p>
+<p>第二輪把第二個參數 postage 改為 double，同時改傳 43.0，其餘參數不動。若要讓函式用整數加總而不改預期結果，可在表達式中寫明將 postage 轉為整數。使用不同輸出檔名保留兩份清單。這個安排固定了四個值和絕大部分的函式內容，結果有差異時，比較容易定位是由參數型別改變，不必從整份新程式重頭判讀。若照抄指令時編譯器警告有意義的型別轉換，請保留警告，不要先把它關掉；確認函式宣告和呼叫兩端都已同步修改。</p>
+<h2>結果怎麼判讀</h2>
+<p>上面的整數手算為三十一加四十三加五十七加六十九減十一，等於一百八十九。這個數字是根據範例推導出的預期值，不是本文宣稱已在你的編譯器量測到的結果。第一輪應該能把前四個數字和四個整數位置配對；第二輪則應該看到第二格改走浮點位置，第三、四格不重新編號。若編譯器用常數池載入四十三點零，清單上可能沒有直寫四十三；這時標記資料來源為常數池，核對標籤或位元資料即可，不應判定沒有傳值。</p>
+<p>下列排法用來釐清看清單時最常出錯的一個觀測點。呼叫指令會把返回位置壓入堆疊，因此呼叫前與進入函式後的相對位移並不相同。若函式接著又調整堆疊指標，第三種位移也會出現。文章中引用位移時，應同時引用是在呼叫前、剛進函式，還是函式已建立框架後觀察，以免把正確的兩個數字誤判成互相矛盾。</p>
+<figure><figcaption>圖 2 · 操作示意</figcaption><pre tabindex="0"><code>呼叫前：堆疊頂端 → 四格預留區 → 第五個值
+剛進入：堆疊頂端 → 返回位置 → 四格預留區 → 第五個值
+配置後：堆疊頂端 → 區域空間 → 返回位置 → 原先那些值
+</code></pre></figure>
+<h2>常見誤判</h2>
+<p>在除錯器裡停得太晚，是最容易發生的失誤。暫存器一旦被這個函式拿去算別的值，你看到的是當前計算，不是它最初收到的輸入。存進區域變數的副本也不一定還能用原始名稱找到。先把觀察點移到真正的呼叫指令前，再與進入時的狀態相比，通常比把整個函式逐行背起來有效。若不同編譯選項產生的指令順序不同，也不需要讓兩份輸出逐行相同。只要那次呼叫還存在，對照交付位置的證據就足夠。</p>
+<p>另一個陷阱是從輸出反推整個函式原型。簡單範例中，源碼提前告知第二格究竟是整數還是浮點數；在不熟悉的成品裡，只有一個暫存器或單次呼叫通常不足以確定參數類型。好的筆記應該先記「這一次觀察到第二格從浮點位置傳入」，另開一欄放函式名稱、匯入宣告或其他呼叫位置帶來的旁證。遇到外觀對不上時，先查是否有隱含參數、其他呼叫慣例、或呼叫已被最佳化移除，再決定是不是自己的模型需要修正。</p>
+<h2>練習與自我驗收</h2>
+<p>把第三個值改為零、第五個值保留十一。預期總和應降到一百三十二，而第五個值仍在同一個邏輯格子。不論零來自立即值還是暫存器清零，都要能說明依據。最後用自己的話寫兩句：第一句描述傳遞位置，第二句描述觀察到的實際數值。如果兩句可以分別核對，你就不只是記住六個名稱，而是能把這個方法帶到下一份除錯紀錄。</p>
+<h2>參考資料</h2>
+<ul>
+<li>Microsoft Learn：<a href="https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention">x64 calling convention</a></li>
+<li>Microsoft Learn：<a href="https://learn.microsoft.com/en-us/cpp/build/stack-usage">x64 stack usage</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/sysv-vs-win64/"><small>下一篇</small>同樣是 x86-64，為什麼 Linux 和 Windows 讀法不同？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

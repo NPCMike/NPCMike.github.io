@@ -4,4 +4,42 @@
 <meta property="og:title" content="RELRO 讓哪一段在載入後變唯讀？"><meta property="og:description" content="看 ELF 防護報表時，重點是載入過程，不是替縮寫背答案。"><meta property="og:url" content="https://npcmike.com/series/relro-dynamic-loader/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 17 / 20 · 短讀</span></p><h1>RELRO 讓哪一段在載入後變唯讀？</h1><p class="summary">看 ELF 防護報表時，重點是載入過程，不是替縮寫背答案。</p><p>想像程式剛啟動時，有些連結相關資料必須由載入器填上；填好後，它們不必繼續可寫。GNU 連結器的 relro 選項會建立相應區段；搭配 now 讓動態符號在啟動時解析，常被檢查工具稱為完整 RELRO。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>動態載入器處理重定位 → 套用 RELRO 區段的唯讀保護</code></pre></figure><p>把它放在發版檢查的「產物保護」欄位，而不是「所有資料都安全」欄位。不同平台、連結器與部署環境的行為要分開查證。</p><p>延伸閱讀：<a href="https://sourceware.org/binutils/docs/ld/Options.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/aslr-pie-distinction/"><small>上一篇</small>ASLR 和 PIE 是同一件事嗎？</a><a href="/series/cfg-indirect-calls/"><small>下一篇</small>Control Flow Guard 管的是哪種呼叫？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 17 / 20 · 短讀</span></p><h1>RELRO 讓哪一段在載入後變唯讀？</h1><p class="summary">看 ELF 防護報表時，重點是載入過程，不是替縮寫背答案。</p><h2>摘要</h2>
+<p>報告寫「這個檔案開了 RELRO」時，最好再寫出具體證據。這項防護不是一個讓整份程序記憶體變唯讀的總開關，而是要求載入器在完成對應準備工作後，將指定範圍改為唯讀。它通常和符號何時解析相關，因此只看一行包含 RELRO 的文字，不能把「較多資料在啟動時就完成」的判斷也一起打勾。本文用同一個讀取固定報表標題的小程式，建立兩個都啟用 RELRO 的正常成品，對照程式標頭、動態欄位和啟動結果。</p>
+<h2>研究問題</h2>
+<p>要怎麼用可重查的檔案證據說明某個動態連結成品採用哪種 RELRO 設定？至少有兩項：成品有沒有要求指定範圍在載入後轉為唯讀，以及這份成品是否要求在啟動時完成繫結。兩件事有不同欄位，不能以另一個產物或配置檔的選項文字代替成品檢查。本篇固定同一個程式和執行環境，兩種建置只差在是否要求立即繫結。觀察結束後要能寫出看了哪些欄位、能證明什麼、下一步要核對哪個工件，不追求看起來漂亮的一列 PASS。</p>
+<h2>背景：先整理資料，才把它鎖住</h2>
+<p>使用共享函式時，編譯時通常不能知道該函式在某次啟動的位置。載入器會依檔案描述準備模組關係，完成必要的重定位與符號解析。這類準備工作有一段時間需要寫入還沒有最終值的位置；準備好之後，若資料不應再由一般應用邏輯更動，讓它轉為唯讀就符合最少權限的思路。換句話說，是否曾經需要可寫和未來是否應一直可寫不是同一回事。這正是此作法不同於一開始就寫死整份資料不可改動的地方。</p>
+<p>立即繫結表示在開始正常執行之前完成對應的動態符號解析。延後繫結則將某些工作推遲到第一次實際使用時，因此和資料何時可以轉成唯讀相關。這些術語在各套檢測工具的欄位格式不完全一樣；常見的分類以可記錄的 ELF 程式標頭配合動態旗標判斷。即使工具取了一個清楚的標籤，仍應讀自己負責的連結器與載入器說明，因為自訂連結配置、不同目標格式或非標準建置流程會帶來不同輸出。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>成品標示一段待整理資料 → 載入器完成相應設定 → 應轉唯讀
+                   立即或延後繫結是另一份設定證據
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>使用 GNU 工具鏈的 Linux 環境，將下列範例存作 catalog.c。只有讀取一個固定標題後列印。兩個檔用不同檔名，避免覆蓋後忘記先前究竟測了哪個設定。第一組要求 RELRO；第二組在相同基準上追加要求立即繫結。本機若原已透過工具鏈預設打開立即繫結，兩份輸出可能都已符合；這樣的結果同樣有價值，不必改系統預設去硬造差異。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+int main(void) {
+    puts(&quot;catalog ready&quot;);
+    return 0;
+}
+</code></pre><pre tabindex="0"><code>cc -g catalog.c -Wl,-z,relro -o catalog-relro
+cc -g catalog.c -Wl,-z,relro,-z,now -o catalog-now
+./catalog-relro
+./catalog-now
+readelf -W -l catalog-relro
+readelf -W -d catalog-relro
+readelf -W -l catalog-now
+readelf -W -d catalog-now
+</code></pre><p>第一層先看程式標頭出現 GNU_RELRO，將其範圍與工具提供的區段對照表關聯。第二層再看動態欄位中是否有要求 NOW 的旗標，顯示方式可能是單獨的 BIND_NOW 或其他旗標欄描述。保留原始文本片段與編譯命令，不必將完整的位址表貼上報告。此處驗收的是成品提出的政策，不擴張成另一個程序已實際改過頁權限的證據。若沒看到動態欄位，先確認你是否取得普通動態連結程式，不要直接把缺少欄位判定為一定沒有任何保護。</p>
+<h2>結果怎麼判讀</h2>
+<p>兩個檔的輸出應都是 catalog ready。若兩者均有 RELRO 標頭，且只有其中一份明確要求立即繫結，可以合理寫成「兩者均有指定載入後唯讀範圍，第二份多了啟動即繫結的工件證據」。若兩份都有 NOW，改寫成「此工具鏈兩份工件皆有立即繫結」。這種措辭比套用背好的部分或完整分類更容易核對，因為分類語彙沒有保證不同工具採用相同判斷方式。若產物拿去另一個環境重建，再依工具輸出檢查，不將此次結果沿用到另一份工件。</p>
+<p>再做一輪不涉及更動政策的練習：只更換固定的報表標題，不更動兩條連結命令。保留前後四份檔，不要求位置和大小完全相同。檢查新的標題是否在正常執行時出現，同時檢查同一組建置原本具備的兩個欄位是否依然存在。團隊可以把這張表當成最簡單的回歸記錄：功能的輸出要改，防護證據沒有預期要改。如果一改文字就發現政策消失，應先查是否用了不同建置入口或取錯檔案，而不是研究字串內容如何影響安全防護。</p>
+<h2>實務核對：誰能重查哪一層</h2>
+<p>要在發行流程避免回歸，可以將工具搜尋相關字眼當作初篩，但保留判讀分支：什麼是沒看到預期欄位，什麼是檔案格式不提供相同欄位，什麼是工具版本錯過了原本認得的寫法。將原始工具輸出放進測試工件，好過只記一個布林值，特別是要與其他平台或發行版的輸出比較時。若專案同時有主程式與動態函式庫，為每個預期受保護的成品單獨建檔；主程式的欄位不能替共享模組作證。如果有掃描報告只列一個「應用程式有防護」標籤，請掃描者補上實際受檢的路徑和版本，不應視同全套檔案已覆蓋。</p>
+<p>還可以在獨立的目錄刻意包含兩次正常建置的成品與各自報告，以資料整理練習核對工件。請同事只依表格判斷哪一份已明確要求立即繫結；若必須看檔名中有沒有 now 才知道，代表證據不夠。比較有用的表格會列每個物件的內容雜湊、瀏覽工具版本、標頭與動態欄位各一欄、運行輸出另列。當動態欄位缺少相關旗標時，寫「未看到」比寫「明確關閉」更準確；這讓熟悉工具鏈的人可以指出另外存在的預設，或請你在正確的檔案上重新核實。</p>
+<p>任何單一防護策略都不直接說明外部輸入是否有缺陷，也未必告訴你使用者看見什麼症狀。事故調查若收到一份工件，應先用版本或雜湊對上實際被驗收的檔，再在相同環境核對啟動行為。若核對中發現欄位和預期不同，指出差異就好，還不能斷言是哪位工程師把某個設定關掉。介面配置、函式庫來源及發行包裝都有各自的維護者，以工件與命令讓他們能重查，往往比只寫一行「保護不足」更能推進工作。若還要量測啟動的成本，固定機器和輸入，多次觀察後清楚區隔量測結果與單次感覺；本文只驗證欄位與功能，未比較速度。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://sourceware.org/binutils/docs/ld/Options.html">GNU ld：連結選項</a></li>
+<li><a href="https://sourceware.org/binutils/docs/binutils/readelf.html">GNU Binutils：readelf</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/aslr-pie-distinction/"><small>上一篇</small>ASLR 和 PIE 是同一件事嗎？</a><a href="/series/cfg-indirect-calls/"><small>下一篇</small>Control Flow Guard 管的是哪種呼叫？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -4,7 +4,67 @@
 <meta property="og:title" content="換一把劍，為什麼不該重編整個遊戲？"><meta property="og:description" content="用資料表做第一個可調平衡的單機 Mod。"><meta property="og:url" content="https://npcmike.com/series/mod-json-data/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 02 / 20 · 深讀</span></p><h1>換一把劍，為什麼不該重編整個遊戲？</h1><p class="summary">用資料表做第一個可調平衡的單機 Mod。</p><p>把裝備的名稱和數值存成資料，攻擊的行為留給遊戲。拿自製 RPG 的 Wooden Sword 當例子：介面和戰鬥從同一筆 sword_wood 讀傷害，才不會發生畫面寫 8，實際只扣 5。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>sword_wood.json
-  ↓ 驗證 ID／型別
-  ↓ 裝備資料庫
-  ↓ UI &amp; 戰鬥</code></pre></figure><p>讓載入器拒絕重複 ID，並對傷害設合理上界。測試可放兩筆同 ID 和一筆字串型傷害；報錯應指出是哪個檔案、哪個欄位。這樣資料出錯時不用在戰鬥邏輯裡找半天。</p><h2>先決定誰可以改哪一欄</h2><p>假設一把木劍的資料有四欄：識別碼、畫面名稱、攻擊值、攻擊間隔。我會讓 Mod 調整後三欄，但不准它改識別碼。為什麼？舊存檔記的是 sword_wood，而不是「木劍」這個字。如果譯成「練習短劍」卻一起改了 ID，存檔裡本來有的裝備就會找不到。名稱可以改，身分要穩定。</p><p>| 測試資料 | 預期結果 | |---|---| | sword_wood 攻擊值為 8 | 角色裝上後，介面與戰鬥都讀到 8 | | 同包兩筆 sword_wood | 拒絕這個包，診斷列出重複 ID | | 攻擊值是字串「很多」 | 告知欄位需要整數，不默默替換為 0 | | 攻擊間隔為 0 | 告知它不能小於設計下界 |</p><h2>用一場可看懂的試打驗證</h2><p>擺一個 20 HP 的木樁，關掉暴擊與防禦，連打兩次。沒有 Mod 時每次扣 5，剩 10；啟用資料包後每次扣 8，剩 4。這個試打能回答「畫面是不是只換了標籤」：介面寫 8、木樁卻剩 10，代表一端還在用舊資料。先修成同一份資料來源，不要為了過測試把介面另一邊也寫死。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-ownership/"><small>上一篇</small>先問一個問題：這個 Mod 是誰能決定的？</a><a href="/series/mod-asset-address/"><small>下一篇</small>目錄搬家之後，角色貼圖為什麼全白？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 02 / 20 · 深讀</span></p><h1>換一把劍，為什麼不該重編整個遊戲？</h1><p class="summary">用資料表做第一個可調平衡的單機 Mod。</p><h2>摘要</h2>
+<p>當裝備數值藏在程式裡，改一把劍就要重新編譯，調參人員也必須開完整的開發環境。改成讀取外部資料後，遊戲可以自己把資料轉成內部型態，驗完才換版本。這篇用自製單機練習場《沿岸工坊》示範，目標是讓設計師用一個檔案調整武器手感，又不會因為手滑打錯欄位就重置整份資料。</p>
+<h2>研究問題：哪些內容適合離開程式？</h2>
+<p>攻擊力、顯示名稱與每次揮擊之間的間隔，是設計師可能反覆嘗試的數值。戰鬥如何計算、遊戲暫停要不要停止計時、失敗資料如何回報，是引擎行為。把這些規則和資料一股腦都給模組，維護者就要為大量任意組合負責。只讓外部模組調資料，能先建立明確分工：戰鬥依既有規則消耗資料，設計師在被允許的欄位上迭代，不必重編相同的計算程式。</p>
+<p>另一個選擇是把武器名稱當作欄位鍵。初期好認，翻譯後卻讓「潮汐劍」找不到英文版的同一把武器。這裡用固定的識別碼找武器，名稱另放在語系欄位。將來能改顯示文字，又不會改到存檔要追的身分。若確定要換識別碼，才另外定義存檔如何搬遷，不能用 UI 字樣看起來像同一把就自行改名。</p>
+<h2>方法：解析通過之後才輪到遊戲規則</h2>
+<p>JSON 讓文字能被程式讀成字典，但它不會知道一把劍的冷卻是不是應該大於零。也不要直接把解碼後的所有內容塞進物件：一個打錯的欄位可能安靜地被忽略，玩家看著畫面還以為自己改到。以下分三步：先解析，再檢查必要欄位和型態，最後檢查實際的數值範圍。整包都成功，才回傳新的裝備表。某檔案若出錯，先讓畫面延續用前一份已驗證的資料。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>文字檔 → JSON 解析 → 欄位與型態 → 數值規則 → 新候選裝備表
+                       ↑ 失敗保留哪個欄位？     │
+現有裝備表 ←───────────┴────────── 未通過就不替換
+</code></pre></figure>
+<p>先準備一份自製資料。遊戲只認一個資料版本，數值單位寫進變數名稱。若文檔寫秒而程式預期毫秒，任何數字都會合法，但實際手感錯一千倍；所以不要只寫 <code>cooldown</code>。</p>
+<pre tabindex="0"><code>{
+  &quot;schema&quot;: 1,
+  &quot;weapons&quot;: [
+    {&quot;id&quot;: &quot;tide-sword&quot;, &quot;damage&quot;: 14, &quot;cooldown_ms&quot;: 750},
+    {&quot;id&quot;: &quot;reed-bow&quot;, &quot;damage&quot;: 9, &quot;cooldown_ms&quot;: 1000}
+  ]
+}
+</code></pre><p>下面的小例子只需要 Python 標準函式庫。它展示「整數型態」如何和遊戲需要的有效數值分開。Python 的 <code>bool</code> 是 <code>int</code> 的子型別，這裡故意檢查 <code>type(value) is int</code>，以免資料寫 <code>true</code> 被當成攻擊力一。</p>
+<pre tabindex="0"><code>import json
+from pathlib import Path
+
+def parse_weapons(text):
+    doc = json.loads(text)
+    if not isinstance(doc, dict) or type(doc.get(&quot;schema&quot;)) is not int or doc[&quot;schema&quot;] != 1:
+        raise ValueError(&quot;schema: expected integer 1&quot;)
+    rows = doc.get(&quot;weapons&quot;)
+    if not isinstance(rows, list):
+        raise ValueError(&quot;weapons: expected array&quot;)
+    result = {}
+    for i, row in enumerate(rows):
+        if not isinstance(row, dict) or set(row) != {&quot;id&quot;, &quot;damage&quot;, &quot;cooldown_ms&quot;}:
+            raise ValueError(f&quot;weapons[{i}]: invalid fields&quot;)
+        name = row[&quot;id&quot;]
+        if not isinstance(name, str) or not name or name in result:
+            raise ValueError(f&quot;weapons[{i}].id: invalid or duplicate&quot;)
+        for key, low, high in [(&quot;damage&quot;, 1, 60), (&quot;cooldown_ms&quot;, 100, 3000)]:
+            value = row[key]
+            if type(value) is not int or not low &lt;= value &lt;= high:
+                raise ValueError(f&quot;weapons[{i}].{key}: expected {low}..{high}&quot;)
+        result[name] = row
+    return result
+
+if __name__ == &quot;__main__&quot;:
+    print(parse_weapons(Path(&quot;weapons.json&quot;).read_text(encoding=&quot;utf-8&quot;)))
+</code></pre><p>以正常範例跑一次，再分別把冷卻改成零、把攻擊力改成 true、寫出兩筆相同的識別碼，以及把 <code>damage</code> 拼成 <code>damge</code>。每次只換一種資料，從錯誤指出的索引判斷是哪筆。驗收時不要只看 JSON 是否漂亮。正確檔案預期能取得兩筆裝備；改冷卻時錯誤應指出 <code>cooldown_ms</code>；改拼字時，應在欄位檢查停止，而不是把設定靜悄悄略過。要讓錯誤適合玩家閱讀，之後可把欄位差集也放進訊息，顯示缺了什麼、多了什麼。</p>
+<h2>結果如何讀：合法的資料仍需實玩</h2>
+<p>刺一次十四點、七百五十毫秒，並不能單憑兩個值斷定遊戲平衡。可以用固定血量六十的測試木樁，量測第一次傷害後到目標倒下的時間，紀錄武器版本；同一套測試下一次改參數再跑。要先定義第一擊的計時點。若出手當下就計第一次傷害，五下倒會經過四個間隔；若須先等待首擊，就還要算第一個等待。在紀錄寫明規則，避免兩個人都量對自己眼中的時間，卻比不出改版前後差在哪。</p>
+<p>重新載入檔案也不是「同一個畫面開著，什麼情況都立即替換」的同義詞。若新設定把攻擊間隔調短，而玩家已蓄力到一半，立即套入可能使計時器產生超過一半的跳變。單機小作品可以約定新的設定在下一次進練習場時生效，或下一次開始揮刀才讀新資料。遊戲存檔應留足以判斷當時載入哪個設定版本的資訊，當舊重播和新傷害表不相符，才不用把問題誤判為讀檔壞掉。</p>
+<h2>額外實驗：辨別讀入的是改版資料還是舊快取</h2>
+<p>修改文件時，常會出現看起來沒變的狀況。確認遊戲版本之前，先做一個肉眼就能辨別的修改：把練習場的潮汐劍從十四點調成十二點，保持冷卻不動。開新練習場即刻讀到十二，表示新設定至少被讀過；看到十四，不一定代表設定錯了。可能是載入器依約等下一次創建遊戲物件，而你仍使用舊人物。可把生效版本印在測試 HUD，讓第一擊傷害和目前版本一起出現。如果新版顯示仍是十四，則要去看載入器用了哪一份檔案，不要再往戰鬥公式裡加調整值。</p>
+<p>重載失敗也應留下舊版本資訊。最能測出問題的方式，是先把兩把武器用正常設定跑起來，接著只改壞第二把武器。此時要確認第一把的欄位沒有被一併換掉，因為這批設定是整批驗完才生效。假如程式每讀一筆就改現有物品，後半份錯誤時會留下混合版本，測兩次甚至會得到不同的結果。只要把解析階段和啟用階段分開，團隊便可以用單純的日誌檢查整批是新值還是舊值。</p>
+<p>這份最小實作沒有幫你選表單、試算表或文字編輯器。先看誰實際會改資料：只有兩人用版本控制，文字差異就很好審；如果是許多不寫程式的測試員，要先補一個能在輸入時標紅錯欄位的編輯工具。後者是在改善資料輸入，不應成為另一條可以跳過驗證的通道。用工具導出的文件也交給同一個檢查器，命令列版和圖形介面版才不會因各自接受不同的範圍而分岔。</p>
+<h2>結論</h2>
+<p>把裝備表移出程式的價值是縮短改數值到實際試玩的距離，不是完全放棄檢查。固定識別碼和數值單位，先把輸入轉成可信任的內部資料，再在明確的時間點生效。日後真的需要讓模組增加新欄位，可以更新資料版本和匯入流程，而不必把所有錯字當成合法擴充。</p>
+<p>當版本二確實新增一個欄位時，先用版本一的存檔和兩個版本的設定跑同一場測試。若決定相容舊資料，應在匯入時填入文檔規定的預設值，並紀錄資料從哪個版本升上來；若不相容，讀取頁面應保留錯誤前的武器，不應默默改用一份來歷不明的猜測值。真正值得存下來的是當時的輸入和決策，不是靠程式自行猜出讓畫面看似不出錯的結果。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc8259">IETF RFC 8259：JSON 資料交換格式</a></li>
+<li><a href="https://docs.python.org/3/library/json.html">Python 文件：json</a></li>
+<li><a href="https://json-schema.org/draft/2020-12/json-schema-validation">JSON Schema：Draft 2020-12 驗證規格</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-ownership/"><small>上一篇</small>先問一個問題：這個 Mod 是誰能決定的？</a><a href="/series/mod-asset-address/"><small>下一篇</small>目錄搬家之後，角色貼圖為什麼全白？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

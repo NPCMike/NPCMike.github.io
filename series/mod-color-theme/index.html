@@ -4,6 +4,41 @@
 <meta property="og:title" content="不靠顏色，也要看得出狀態"><meta property="og:description" content="以無障礙單機 HUD 示範狀態碼如何落地。"><meta property="og:url" content="https://npcmike.com/series/mod-color-theme/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 13 / 20 · 短讀</span></p><h1>不靠顏色，也要看得出狀態</h1><p class="summary">以無障礙單機 HUD 示範狀態碼如何落地。</p><p>狀態如果只靠紅綠，辨色不便的人就很難在短時間內區分。一個更穩的做法是同時給文字和形狀，例如警告有三角形、成功有勾。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>狀態碼
-  ↓ 顏色＋圖示＋文字
-  ↓ 灰階／放大驗收</code></pre></figure><p>把畫面暫時轉成灰階，確認「欄位無效」和「同步完成」仍能分辨；再驗證縮放到 150% 時，標籤不遮住控制鍵。這比只把紅色調亮更接近玩家真正遇到的問題。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-scale-ninepatch/"><small>上一篇</small>按鈕拉長，為什麼圓角也跟著變胖？</a><a href="/series/mod-binary-header/"><small>下一篇</small>自製遊戲的二進位存檔，第一格先放什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 13 / 20 · 短讀</span></p><h1>不靠顏色，也要看得出狀態</h1><p class="summary">以無障礙單機 HUD 示範狀態碼如何落地。</p><h2>摘要</h2>
+<p>自製單機遊戲的箱子會顯示綠色代表可領取，紅色表示材料不夠。改成夜間主題後，很多人分不清兩種狀態。這篇從一個只有三種狀態的介面出發，保留色彩，同時加入文字、圖形和輸入回饋；用測試樣本檢查灰階、放大、鍵盤聚焦和畫面錄影等情境中，操作是否仍然清楚。</p>
+<h2>問題：玩家看到的是狀態，還是一顆彩色燈？</h2>
+<p>假設畫面上只有兩個外觀相同的箱子，一個亮綠、一個亮紅，要玩家從紅綠看出差別。玩的人也許視覺良好，但正開著夜間暖色模式、螢幕亮度調低，或透過低畫質直播看隊友遊玩。結果不是玩家知識不夠，而是我們把需要的訊息只放在一條可能不可靠的通道。換一組顏色也許能減輕，但不能保證所有人都能把顏色和下一個動作配起來。更穩的方式是在保留主題風格的同時，讓狀態能從字樣與不同形狀讀出來。</p>
+<p>還要注意文字寫的是什麼。寫「Error」大概只表示有問題，玩家還是不知道如何解除。對明確可行動的狀態，「缺兩塊木材」比「目前不可用」有用；若缺的是未達到某段遊戲劇情，提前說出劇情名稱也許會劇透，可以改成「完成這一區的工作後才會開放」。不是每個字串都需要教學，但只要玩家看錯一次就要重走一段路，說清楚原因比一盞表示不詳故障的紅燈更值得。</p>
+<h2>設計方法：狀態由資料決定，顯示樣式由畫面決定</h2>
+<p>我們用自製工坊做三種狀態：可領、材料不足、加工中。每個狀態都有名稱、圖形和一份說明。所有的輸出都由同一個狀態表生成，按鈕啟停由實際規則決定。畫面主題可以把森林配成低飽和綠色、海邊配成深藍色；只要狀態的其他表達都在，選色的彈性反而更大。不要讓 UI 顏色去推斷是否可領取，否則有些高對比主題可能只是將紅色換成黑色，就讓原本禁止的按鈕判定也被一起改掉。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>可領取        勾形      領取完成品
+材料不足      三角形    還缺兩塊木材
+加工中        時鐘      剩十二秒
+</code></pre></figure>
+<p>可以先用直排文字做成原型，只有三個欄位。若沒有正式圖示，原型甚至可以先用清楚不同的方形、圓形和三角形進行測試。重要的是圖案、文字、按鈕能否在三種情境下各自講同一件事。假如圖案說「完成」而文字還寫「加工中」，並不是通道更多就比較好，只會讓人更困惑。先讓來源一致，再改善外觀。</p>
+<h2>實作：把視覺檢查和規則檢查分開</h2>
+<p>可以手動建一張樣本頁，把以下資料表每個狀態都展示一次。畫面的主要動作位置固定；若此時不可用，仍保留足夠的可讀說明。用自製的方框或簡單向量做圖示，不需要接遊戲真實資料。下面 Python 檢查樣本至少有互不相同且非空的文字和形狀；它不是色弱模擬器，也不是完整無障礙量測。</p>
+<pre tabindex="0"><code>states = {
+    &quot;ready&quot;: (&quot;可領取&quot;, &quot;check&quot;, True, &quot;領取完成品&quot;),
+    &quot;need_material&quot;: (&quot;材料不足&quot;, &quot;triangle&quot;, False, &quot;還缺兩塊木材&quot;),
+    &quot;running&quot;: (&quot;加工中&quot;, &quot;clock&quot;, False, &quot;剩十二秒&quot;),
+}
+for col in (0, 1, 3):
+    values = [row[col] for row in states.values()]
+    assert all(values) and len(values) == len(set(values))
+assert [key for key, row in states.items() if row[2]] == [&quot;ready&quot;]
+print(&quot;labels, icons, messages and enabled rules checked&quot;)
+</code></pre><p>用一份普通樣本跑過後，故意把材料不足和加工中的文字都改成「等一下」，檢查資料測試會報錯。再把加工中的按鈕改成可按，規則檢查也應指出錯誤。這些是對樣本的資料檢查，不能用它們宣稱使用者一定能看懂現場畫面。接下來用介面真的看一遍：先拿掉背景顏色，接著放大文字、用鍵盤在項目間移動，最後從較窄的視窗讀一次。每次給測試者的問題不是「畫面好不好看」，而是「哪個箱子能領、哪個缺料、哪個還要等」。</p>
+<h2>判讀：是否看得懂，和是否操作得了要分開</h2>
+<p>灰階下可以看懂圖示，不代表鍵盤已能完整操作。若焦點只是微微換顏色，鍵盤使用者還是找不到現在按下確認鍵會觸發哪個項目。用一圈可辨識的輪廓或其他清楚的形狀，並確保焦點本身不會被高亮背景吞掉。密集清單裡，被選中的項目和目前鍵盤焦點並非同義；畫面要讓使用者知道移動方向鍵只會換位置，還是已執行選取。測試可先選第一列，再把焦點移第二列但不確認，看旁人能不能從畫面判斷兩者狀態。</p>
+<p>倒數文字也是常見問題。每秒都更新是合理的，但如果視覺或輔助讀取每秒都一再宣告，使用者可能根本聽不到其他訊息。可以讓畫面顯示精確秒數，同時另外選擇在切換狀態或剩最後幾秒時才主動通知。若只用一份灰階截圖驗收，會完全看不到這種動態問題。因此要請測試者從進入選單一路操作到工作完成，不只看三張獨立截圖。</p>
+<p>另外可把遊戲的亮版與暗版放在同一個驗收清單。文字比背景更亮，不必然表示對比已足；半透明卡片上若有動畫光源，背景最亮那一幀才可能最難讀。先抓一張最亮背景和一張最暗背景，核對字與它實際疊在一起的區域。若只是更換主題配色，原有的狀態文字和形狀仍然不應消失。這種測試能保留美術想要的色彩，又不必把玩家辨認狀態的能力交給一格固定的 RGB 值。</p>
+<p>自己用久了，會把圖示的意義背起來，所以最後最好請未看過介面的同伴做一輪。提供同一個任務，例如「領取能領的箱子，找出另一個箱子還缺什麼」，測試員先只記他點哪裡、停了多久、問了什麼，不先教圖示代表的意義。若多個人都把時鐘看成過期，沿用時鐘並無不可，但需要讓具體字串「剩十二秒」離它更近。若真的有需要區分「將結束」和「未開始」，改的不是時鐘造型，而是狀態模型及兩個對應的文字。把第一次操作當成一項證據，別只請已經照過練習說明的人重複點三次。</p>
+<h2>結論</h2>
+<p>我們仍可以用紅綠傳達情緒，但玩家不能被迫只用紅綠作決策。把能用狀態文字回答的問題說清楚，再用不同輪廓、聚焦和實際操作結果互相交叉核對。你不必等整款遊戲做完才測；三個合成狀態加一份灰階樣本，就足以攔下許多最早期的設計問題。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html">W3C WCAG 2.2：Use of Color</a></li>
+<li><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html">W3C WCAG 2.2：Focus Visible</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-scale-ninepatch/"><small>上一篇</small>按鈕拉長，為什麼圓角也跟著變胖？</a><a href="/series/mod-binary-header/"><small>下一篇</small>自製遊戲的二進位存檔，第一格先放什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

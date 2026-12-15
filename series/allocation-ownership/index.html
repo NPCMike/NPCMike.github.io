@@ -4,7 +4,72 @@
 <meta property="og:title" content="同一塊記憶體，誰負責收尾？"><meta property="og:description" content="把擁有權畫成箭頭，常比對著崩潰位址猜半小時有效。"><meta property="og:url" content="https://npcmike.com/series/allocation-ownership/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 05 / 20 · 深讀</span></p><h1>同一塊記憶體，誰負責收尾？</h1><p class="summary">把擁有權畫成箭頭，常比對著崩潰位址猜半小時有效。</p><p>想像圖片轉檔工具把工作放進佇列。最難回答的不是「哪個變數拿到指標」，而是「工作取消時誰收尾」。如果佇列已接收工作，建立者就不應自行把同一份資源當成自己的。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>建立者 ──轉移擁有權──&gt; 工作佇列 ──交給──&gt; 工作者
-記錄器 ──只借用摘要──&gt; 任務中繼資料</code></pre></figure><p>C++ 可以用實際的擁有型別表示轉移，例如以 std::unique_ptr 傳遞唯一擁有權。共享是否必要要獨立想；不要因為生命週期不清楚，就一律換成共享擁有。測試要覆蓋成功、取消、佇列拒收。</p><h2>把「取消工作」拆成三種情況</h2><p>同一個取消按鈕，對資源擁有權可能有三種結果。尚未排入佇列，建立者收尾；已排入但還沒開始，佇列移除工作並收尾；開始執行後，工作者負責在安全時機結束並釋放資源。UI 可以請求取消，但不需要靠自己釋放工作內部的影像緩衝區。這樣可以讓停用按鈕、更新畫面和真正回收資源各自有清楚的責任。若 UI 還需要顯示進度，記錄一份可獨立保存的摘要就好，不必借用稍後可能被銷毀的完整工作物件。</p><figure><figcaption>圖 2 · 文中示意</figcaption><pre tabindex="0"><code>已建立 → 已排隊 → 執行中 → 完成
-  擁有者    擁有者    擁有者
-  建立者    佇列      工作者</code></pre></figure><p>**練習：**寫三筆測試紀錄，標出每筆「取消發生時所在階段」和「完成收尾的人」。然後刻意讓佇列拒收一筆正常任務，檢查它是不是仍沿用建立者的收尾流程。最有價值的觀察不是最後記憶體占用多少，而是每筆工作只會有一個明確的資源釋放責任歸屬。</p><p>延伸閱讀：<a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#S-resource">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/inline-missing-frames/"><small>上一篇</small>最佳化後，為什麼函式像是消失了？</a><a href="/series/borrowed-view-lifetime/"><small>下一篇</small>string_view 看得到文字，不代表它保管文字</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 05 / 20 · 深讀</span></p><h1>同一塊記憶體，誰負責收尾？</h1><p class="summary">把擁有權畫成箭頭，常比對著崩潰位址猜半小時有效。</p><h2>摘要</h2>
+<p>資源問題常從一句沒講完的話開始：「我把這個指標交給你。」用來讀取內容，和交給對方負責清理，是兩件事。前者通常只需要一段短暫的借用，後者應該讓函式的型別表達責任轉移。本篇使用 C++ 的小票報告，將只讀格式化和接收報告的工作分開，並以建構、轉交、解構日誌檢查誰負責收尾。目標不是把所有指標換成某種智慧指標，而是能從宣告讀出資源由誰持有、誰能放棄，以及失敗路徑是否仍能正確清理。</p>
+<h2>研究問題</h2>
+<p>假設一份報告先在工作函式讀取、後由佇列接手，這兩個介面可以長得一樣嗎？可以寫成一樣，但讀者很難判斷作者到底把控制權交給了誰。我們改用兩種明確的型別：格式化只接收唯讀參考、佇列接收一個取得所有權的智慧指標。實驗不是以刻意寫錯的解構順序得到警報，而是先設計兩條合理路徑，用日誌核對每一條最後由哪個範圍自動產生唯一一次解構。</p>
+<h2>背景：物件在哪裡，不等於誰做決定</h2>
+<p>所有權是讓一個決策有明確的負責人：某個物件不再需要時，誰可以讓它消失。借用則是「在這段範圍內，我可以看它或用它，不替它決定何時離開」。兩個函式可能讀到同一個位址，卻各自扮演不同角色。反過來，當你把指標搬進容器，原本的物件通常還是在原來的記憶體，只是責任從變數轉到容器。除錯時若只畫地址，可能看不出錯在誰應該保管；若只畫生命周期，也可能錯把另一個相同內容的副本當成同一個物件。因此筆記最好兩種狀態都記。</p>
+<p>單一持有者時，unique_ptr 可表達由一處負責，離開範圍後由該物件執行清理。需要轉交時，不複製指標，而是用移動去改變持有方，原變數可以看出已經不再擁有該資源。這不保證持有方永遠只有一個可以讀的人，因為借用者仍可能存在。它真正提供的是清理權的單一性。以唯讀參考借用時，也不代表物件就被永久保護；借用期限要由呼叫的先後順序保證。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>建立報告 → [工作函式持有] → 格式化函式短暫借用
+                        ↓ 轉交
+                  [佇列持有] → 佇列離開範圍並整理
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>使用 C++17 編譯器，把下方存成 receipt.cpp。程式把資源包裝成一個會自己報告建構與解構的物件。每輪用不同編號，避免看到兩次解構時不知道是不是同一份報告。佇列先用 vector 當簡單的持有容器，沒有模擬跨執行緒，也不用任何額外函式庫。</p>
+<pre tabindex="0"><code>#include &lt;cstdio&gt;
+#include &lt;memory&gt;
+#include &lt;utility&gt;
+#include &lt;vector&gt;
+
+struct Receipt {
+    explicit Receipt(int id) : id(id) { std::printf(&quot;new %d\n&quot;, id); }
+    ~Receipt() { std::printf(&quot;end %d\n&quot;, id); }
+    int id;
+};
+
+void print(const Receipt&amp; report) { std::printf(&quot;read %d\n&quot;, report.id); }
+
+void enqueue(std::vector&lt;std::unique_ptr&lt;Receipt&gt;&gt;&amp; queue,
+             std::unique_ptr&lt;Receipt&gt; report) {
+    queue.push_back(std::move(report));
+}
+
+void process(bool keep, int id) {
+    std::vector&lt;std::unique_ptr&lt;Receipt&gt;&gt; queue;
+    auto report = std::make_unique&lt;Receipt&gt;(id);
+    print(*report);
+    if (!keep) {
+        std::puts(&quot;not saved&quot;);
+        return;
+    }
+    enqueue(queue, std::move(report));
+    std::printf(&quot;owner moved: %s\n&quot;, report ? &quot;no&quot; : &quot;yes&quot;);
+    std::puts(&quot;leaving process&quot;);
+}
+
+int main() {
+    process(false, 21);
+    process(true, 22);
+}
+</code></pre><pre tabindex="0"><code>c++ -std=c++17 -Wall -Wextra receipt.cpp -o receipt
+./receipt
+</code></pre><p>先手畫兩輪時間線，再看輸出。第一輪建立二十一並讀取，判定不用存，回到呼叫端前由 report 自行完成清理。第二輪印完二十二之後，把持有者交給 enqueue，再交給容器。原本的智慧指標不再擁有那份報告，但報告沒有在轉交當下被解構。等 process 結束，容器銷毀其元素，才輪到這份報告。兩輪雖然都在工作函式返回時清理，決定清理的主體不同；為了看清楚差異，可以在第二輪改成「區塊內呼叫 process 的邏輯，但容器放在外層」，觀察報告真正跟著哪一層走。這個改動的基準是明確移動容器建立的位置和傳入方式，不是取消清理。</p>
+<h2>結果怎麼判讀</h2>
+<p>筆者用本機的 GCC C++ 編譯器建置這段程式，兩個編號均只出現一次建構和解構。二十一在標記不保存之後結束，二十二在原指標顯示已交棒、程序顯示要離開之後才結束。下方把容器移到外層的變形是給讀者執行的下一輪。</p>
+<p>至少有三項應核對：每個編號只出現一次 new、只出現一次 end、而且 read 一定在 end 前。預期二十一在 not saved 後清理，而二十二在 leaving process 後清理。不要用「總共兩次解構」草草驗收；如果某個編號出現兩次、另一個完全沒出現，合計仍然是兩次，實作卻不對。日誌中顯示移動後為空，是這個持有者改變的證據，不是資源已被釋放的證據。要找資源消失的時刻，請用該物件自己的解構輸出判讀。</p>
+<p>這個練習也可用於檢查錯誤應該由誰回報。現在 enqueue 接到報告後，若無法加入容器，函式沒有把報告送回給先前的持有者。從呼叫者語意看，這個選擇可能符合「無法保存就丟棄」，也可能不符合「稍後有空間再重試」。若產品要求後者，不要只補一行日誌；應修改介面讓呼叫者在未接收時留著原資源，或明確取回資源。在介面註明失敗時的擁有方，再設計一條失敗的測試，才能辨認程序是否符合預期。</p>
+<h2>案例延伸：何時才需要多人持有？</h2>
+<p>若產品有兩個服務都需要在各自獨立的時段顯示同一份報告，而沒有一個明確的持有者能管兩段生命週期，才考慮共用持有。這不是把兩個既有裸指標塞進不同的智慧指標，而是需要用同一個已建立的共用責任來源分送。若只是同步呼叫格式化函式，不必引入共用持有；要求呼叫期間物件存在即可。共用持有提高了分派彈性，也讓「這份資料究竟何時消失」不再能從單一呼叫點得知。</p>
+<p>再做一張審查表，比對每個函式呼叫前後，要求提供三個答案：哪個變數當前負責資源、誰只是暫時讀取、如果提早返回或加入容器失敗，由誰收尾。若其中一個答案必須借助口頭約定才知道，先修介面再加註解。碰到舊專案保留裸指標時，也可先用相同方法盤點生命週期，不必從把所有型別換掉開始。能說清楚何時移動責任，以及何時不該移動，就是這篇練習的完成條件。</p>
+<h2>實作對照：把接手後的壽命拉長</h2>
+<p>第二輪目前仍然在同一個工作函式內結束所有工作，因此兩份報告的解構時間很接近。為了檢查設計是否真的把壽命轉到容器，把容器的宣告搬到主程式裡，以引用交給工作函式。在兩次呼叫之間及第二次呼叫之後，各印一個容易辨認的階段標記。第一次不需要保存，所以一離開工作函式就應該看見二十一結束；第二次確實保存，在回到主程式後還不應看到二十二結束。最後讓容器由主程式自己的區塊生命週期自然清理。這個對照比單看指標位址有價值：它提供兩個由你選定、可以明確區分的時間點，能排除兩輪都從同一條路徑解構的猜測。</p>
+<p>為了避免把新增的階段標記抄錯，整理結果時用一張表將每行輸出標成建立、借用、接手或清理。凡是表外的訊息，例如主程式結尾，只是定位，不能填進誰持有這一欄。這時也可以在主程式結尾額外讀取佇列裡的第一個報告，檢查確實是二十二而不是二十一。讀取在容器銷毀前是預期行為，在容器銷毀後不用刻意試；那不是這個實驗要驗證的契約。確認交接時只需要以正常的方式證明新的持有方能用它，同時舊的持有方呈空，兩者已足以交代責任轉移。</p>
+<h2>程式審查範例：事件回呼算短期借用嗎？</h2>
+<p>假設報告送去畫面元件後，元件要等下一輪事件才更新文字。這時把唯讀參考直接存在回呼裡，和在同一個函式當場格式化不是同一種借用。呼叫返回只代表登記完成，不代表資料已讀完。若畫面只需要報告編號，可以在登記時先取出編號，讓回呼保存自己的值；若需要整份報告，應設計明確的資料快照或讓一個能活到事件完成的元件正式保管。審查程式時先畫出登記、執行、取消和離開畫面的時間線，尤其確認取消以後誰負責清除尚未完成的工作。這一類問題難用型別以外的註解補救，因為最常出錯的是未來某次改動把同步行為換成非同步，順序已經變了，舊註解卻還留在原地。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Rr-owner">C++ Core Guidelines：Resource Management 與 R.20</a></li>
+<li><a href="https://eel.is/c++draft/unique.ptr">C++ 標準工作草案：unique_ptr</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/inline-missing-frames/"><small>上一篇</small>最佳化後，為什麼函式像是消失了？</a><a href="/series/borrowed-view-lifetime/"><small>下一篇</small>string_view 看得到文字，不代表它保管文字</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

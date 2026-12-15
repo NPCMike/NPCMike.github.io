@@ -4,4 +4,52 @@
 <meta property="og:title" content="同一份 C，Debug 和 Release 為什麼長得像兩個程式？"><meta property="og:description" content="用一個固定算式加一個小 helper 做對照。"><meta property="og:url" content="https://npcmike.com/series/reverse-debug-and-release/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 09 / 20 · 短讀</span></p><h1>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</h1><p class="summary">用一個固定算式加一個小 helper 做對照。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>同一份來源 → 保留步驟／合併步驟 → 同一預期輸出</code></pre></figure><p>用一個固定算式加一個小 helper 做對照。未最佳化版本容易看到呼叫和區域變數；最佳化後可能直接回傳常數，看不到 helper。如果除錯器顯示 optimized out，目前位置可能已無法取得該值。先固定測試輸入與輸出，再比哪些步驟還能觀測，別硬把每一行來源和一條機器指令配對。</p><p><a href="https://www.llvm.org/docs/SourceLevelDebugging.html">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-call-stack/"><small>上一篇</small>call 前後，堆疊多了什麼？</a><a href="/series/reverse-symbols-and-types/"><small>下一篇</small>看得到函式名稱，為什麼看不到參數名？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 09 / 20 · 短讀</span></p><h1>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</h1><p class="summary">用一個固定算式加一個小 helper 做對照。</p><h2>摘要</h2>
+<p>一段十行的 C 原始碼，低最佳化時常能逐行對到組合語言；開啟最佳化後，有的變數看不見，有的函式好像消失，好幾行的算術被壓成一條指令。本文用一個小型總額計算程式，把「最佳化等級」和「是否產生除錯資訊」分開。比較同一份來源的四組輸出，再用固定輸入核對應保留的結果。目標是避免把工具畫面差異誤認成功能差異，並建立遇到「最佳化掉了」時仍能繼續分析的順序。</p>
+<h2>研究問題：Debug 和 Release 不等於兩個單獨的開關</h2>
+<p>建置介面常把設定包成 Debug 和 Release，方便一鍵切換。這兩組通常同時改變最佳化、除錯資訊、巨集和連結配置。情況變複雜的是，不同專案對這兩個名字的定義不必相同。有人把 Release 也保留符號，有人拿 Debug 開著部分最佳化。若只記下兩個按鈕的名字，看到一個變數不見時，就無法知道是因為最佳化、符號不在檔案、還是來源真的被條件編譯換掉。</p>
+<p>本篇只改兩個選項，其餘固定。第一個因素是是否開啟較積極的最佳化；第二個因素是是否產生供除錯器參照的資料。把兩個因素列成一張矩陣，每次比較只換一件事。若讀者使用的編譯器採用不同等級名稱，就依工具文件挑兩級；重點是給比較案例一個具體命令，而不是堅持每組剛好對應某個 IDE 選單。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>                    不產生除錯資訊        產生除錯資訊
+低最佳化                 A                    B
+較積極最佳化             C                    D
+
+比較 A/C 或 B/D：隔離最佳化
+比較 A/B 或 C/D：隔離除錯資訊
+</code></pre></figure>
+<h2>操作步驟：用一個可手算的程式比較</h2>
+<p>這份範例輸出八十七。兩件商品單價各四十，加一個七元的費用，不讀外部輸入。特意把乘法放在一個小函式裡，方便觀察編譯器是否保留呼叫。記下語言層的預期，才開始比較，不然看到更短的輸出時會不自覺先相信工具。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+
+static unsigned subtotal(unsigned price, unsigned qty) {
+    return price * qty;
+}
+
+int main(void) {
+    unsigned raw = subtotal(40, 2);
+    unsigned total = raw + 7;
+    printf(&quot;%u\n&quot;, total);
+    return 0;
+}
+</code></pre><pre tabindex="0"><code>cc -O0 sample.c -o demo-a
+cc -O0 -g sample.c -o demo-b
+cc -O2 sample.c -o demo-c
+cc -O2 -g sample.c -o demo-d
+for name in a b c d; do &quot;./demo-$name&quot;; done
+objdump -d demo-b
+objdump -d demo-d
+readelf -SW demo-c
+readelf -SW demo-d
+</code></pre><p>先執行四份成品，確認輸出是否相同。如果不同，不應立即認定編譯器有問題；先檢查輸入檔是否就是同一份、命令是否確實成功、環境與巨集是否改到其他行為。本例數值很小，刻意不用未初始化資料、不讀越界、不倚賴未定義運算。這樣能把觀察點留在工具如何呈現程式，而不是去解釋來源本來就不保證的結果。</p>
+<p>再比較低和高最佳化的函式內容。低最佳化常能找到給 subtotal 的呼叫，比較容易把 raw 和 total 對上不同的計算步驟。較高等級可能內嵌 subtotal，再把固定參數的乘法和加法直接折成常數，將八十七傳給輸出函式。此時沒看到乘法不表示少算了四十乘二；查看呼叫輸出函式前的值，便能用另一種證據驗證結果。不要逐字比對符號命名和位址，應釐清它們各自做了哪一步。</p>
+<p>第三步只比較同一個最佳化等級、不同的除錯資訊設定。帶資訊的版通常會多資料區段，也可能讓工具把程式地址對回行號。它通常不會因此把已經內嵌的呼叫恢復原狀。一個變數若失去固定可觀察的儲存位置，即使保留了名稱，除錯器仍可能指出當下無法提供該變數的值。看到名字和看到真正的儲存位置是兩件事；直接去變數視窗反覆按重新整理，不會讓編譯器沒有保留的狀態重新出現。</p>
+<h2>結果怎麼判讀</h2>
+<p>把報告拆成三欄：輸出文字、執行碼能看見的結構，以及除錯器可用的線索。輸出欄的目的，是確認至少這一次的案例行為一致；執行碼欄記下是否保留小函式呼叫、何時準備固定數值；除錯線索欄記下符號或區段如何提供來源位置。千萬不要用某欄空白推論另一欄也沒有。檔案中讀得到函式名稱，不表示執行一定會從那個實體入口走；反過來，找不到名字也不能一口咬定裡面的計算已遺失。</p>
+<p>下一步可以只把其中一個數改成由命令列或標準輸入提供，並在處理前檢查是否存在與是否是可接受的小數值。這時編譯器仍可能內嵌函式，但不能先假定每次輸入都等於原本的固定值。觀察高最佳化是否重新出現與輸入有關的運算。這個對照的用處在於拆開「呼叫形式會變」和「資料能不能事先求出」：讓前一個函式消失不表示後者一定能提早算完。</p>
+<p>若你有可對照的來源，不妨把它和組合語言放兩窗閱讀。但不要強迫每一行都配一行機器指令；重排、合併乃至沒有單獨指令都是正常現象。更有效的方法是從最後的輸出值往回追，記下這個值可能從常數、呼叫結果或輸入運算產生。當一行來源只用來解釋某段整體效果時，就把註解寫成整段行為，不必把編譯器的暫存器取名跟來源一一綁死。</p>
+<p>還有個務實檢查：不要只比較檔案大小就推論效能。帶符號的檔案可能大得多，卻不等於那些資料每次都會執行。短程式的速度也會被啟動時間、終端輸出與量測誤差牽動。如果這次沒有量效能，就老實只報觀察到的指令結構和字元輸出。這篇的目標是建立解讀流程，不是證明某個最佳化等級在所有場合都較快。</p>
+<h2>這次的實際觀察</h2>
+<p>本次使用 Debian 的 GCC 14.2 建置四份成品，四份程式都印出八十七。用符號表觀察，兩份低最佳化版仍有 subtotal，兩份較高最佳化版都沒有這個本地符號；除錯區段的出現則依照是否開啟除錯旗標，和前一項不一起變動。這一組結果說明為什麼兩個因素要分開報。也要注意符號表本身提供的證據程度：它讓你確認工具是否看得到那個名字，並不直接告訴你每一次執行的指令序列。若要判斷是乘法被合成了常數，還要回到實際的呼叫位置確認給輸出函式的值，而不是用「找不到符號」一句話代替所有分析。</p>
+<p>自己的成品若和上表不一樣，可以在不改來源的前提下另存兩級組合語言，再看哪個階段保留了符號。把版本與旗標一起附上，差異本身就能成為新的可檢查結果，不必把別人的數字當標準答案。</p>
+<h2>參考文件</h2>
+<p><a href="https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html">GCC 最佳化選項</a> 與 <a href="https://gcc.gnu.org/onlinedocs/gcc/Debugging-Options.html">GCC 除錯選項</a> 可以核對兩類控制項本來就是分開的。在比對別人的案例前，先記下他的版本、旗標以及實際使用的編譯器，再決定哪些現象能互相對照。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-call-stack/"><small>上一篇</small>call 前後，堆疊多了什麼？</a><a href="/series/reverse-symbols-and-types/"><small>下一篇</small>看得到函式名稱，為什麼看不到參數名？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

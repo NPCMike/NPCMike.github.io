@@ -4,5 +4,59 @@
 <meta property="og:title" content="交接一份檔案時，順手交接它的指紋"><meta property="og:description" content="用 SHA-256 把檔名與實際內容分開。"><meta property="og:url" content="https://npcmike.com/series/artifact-manifest/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 04 / 20 · 短讀</span></p><h1>交接一份檔案時，順手交接它的指紋</h1><p class="summary">用 SHA-256 把檔名與實際內容分開。</p><p>同一份 test.bin 改名後還是同一串位元；兩份名字相同的 test.bin 卻可能完全不同。給隊友重跑觀察時，別只說「用上次那個檔案」。</p><p>建立清單：路徑、大小、SHA-256、資料來源與產生方式。複製後重新算一次核對，記錄不要覆寫原檔。SHA-256 相同能用來核對內容一致，但它不能證明發布者身分，也不代表檔案安全。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>來源檔案 → SHA-256 → 清單
-接收副本 → SHA-256 → 對照</code></pre></figure><p>如果來源身分重要，還要另外驗證可信來源或簽章，不要拿雜湊替代這一步。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/diff-endpoints/"><small>上一篇</small>Git diff 的兩點和三點，差一個點差在哪</a><a href="/series/procmon-config-fallback/"><small>下一篇</small>看見 NAME NOT FOUND，先別喊抓到 Bug</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 04 / 20 · 短讀</span></p><h1>交接一份檔案時，順手交接它的指紋</h1><p class="summary">用 SHA-256 把檔名與實際內容分開。</p><h2>摘要</h2>
+<p>團隊在聊天裡交接 <code>export.csv</code>。兩星期後，兩台電腦上都有這個檔名、檔案大小也一樣，但算出來的總金額差一百元。到底是分析程式的錯，還是讀到不同的檔案？這篇做一個只改一個字元的資料交接實驗，拿檔名、大小和 SHA-256 依次比較，再用清冊把來源、產生時間與閱讀方式也交給下一個人。實驗最後會刻意把一份資料弄混；讀者不必相信這篇文章，光看兩邊印出的結果就能指出是哪一段交接出了問題。</p>
+<h2>問題與準備</h2>
+<p>檔名是人用來找東西的標籤。兩個資料夾都能有一份叫「最終版」的檔案，改名也不會改底下的位元組。大小則是檔案裡有多少位元組，同樣長的內容可以完全不同。這兩項很適合拿來找候選，但很難回答「你讀的是不是我當時讀的內容」。我們要加一個用內容計算的辨識碼，讓遠端的同事不需要重新理解整份表格，就能先回答版本有沒有對上。</p>
+<p>選一個乾淨的目錄，準備 Python 3，可以直接用 Windows 的 PowerShell 打開那個目錄。如果你的系統把 Python 指令叫作 <code>py</code> 或 <code>python3</code>，下面用來執行檔案的指令改成那個名字即可。例子只用標準函式庫。程式把範例文字直接轉換成位元組後寫入，因此不受編輯器是否自行補換行、選哪種編碼影響。兩份資料依次放在寄件與收件資料夾，讓相同的檔名不會互相蓋掉。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>寄件目錄 export.csv    ──讀取位元組──&gt; 寄件指紋
+收件目錄 export.csv    ──讀取位元組──&gt; 收件指紋
+                                      比對兩欄
+</code></pre></figure>
+<h2>實驗步驟</h2>
+<p>把下面內容存成 <code>compare.py</code>，在同一資料夾執行 <code>python compare.py</code>。第一次是比對階段：兩份檔案都叫同一個名字、大小一樣，只差一個代表金額的數字。第二次是交接階段：直接複製寄件檔案的位元組給收件端，再做同一套比對。先預測哪些欄位會改，再執行，避免看到兩串長文字就把它們都當成一樣。</p>
+<pre tabindex="0"><code>from pathlib import Path
+from hashlib import sha256
+
+a = Path(&quot;sender&quot;) / &quot;export.csv&quot;
+b = Path(&quot;receiver&quot;) / &quot;export.csv&quot;
+for p in (a, b):
+    p.parent.mkdir(exist_ok=True)
+
+a.write_bytes(b&quot;item,amount\ntea,100\n&quot;)
+b.write_bytes(b&quot;item,amount\ntea,200\n&quot;)
+
+def read(p):
+    data = p.read_bytes()
+    return p.name, len(data), sha256(data).hexdigest()
+
+def compare():
+    left, right = read(a), read(b)
+    print(left)
+    print(right)
+    print(&quot;name =&quot;, left[0] == right[0])
+    print(&quot;size =&quot;, left[1] == right[1])
+    print(&quot;digest =&quot;, left[2] == right[2])
+
+print(&quot;FIRST&quot;)
+compare()
+b.write_bytes(a.read_bytes())
+print(&quot;SECOND&quot;)
+compare()
+</code></pre><p>實驗預期第一次兩份都是二十個位元組，檔名與大小比對都會印出真，摘要比對會印出假。第二次三項比對都會印出真，收件端沒有重新產生表格，只是收到和寄件端一樣的內容。若你看到第一次的摘要也相同，先確認有沒有執行到第二次複製後才查看結果，或者終端所在目錄不是放這份程式的工作目錄。較有把握的做法，是截取兩組輸出，附上完整指紋，不要只用眼睛比較最前幾個字。</p>
+<h2>結果：從指紋到交接清冊</h2>
+<p>只留下摘要還不夠。下個人拿到兩份備份，不知道哪份是月底結算、哪份是早上試跑，仍然不知道應該讀哪份檔。這就是清冊該寫的第二層：除了檔案內容本身，附上這份檔案是在什麼任務中產生、是哪個查詢或程式版本、涵蓋哪段資料。來源不是用來裝飾整齊，而是要讓對方在比對出問題時知道去哪裡問。比如你可以在清冊記下「十二月十五日上午，匯出上個月已確認訂單，欄位是商品及金額」，而不要只寫「週一從系統下載」。</p>
+<p>拿上面的練習當作交接例，寄件端能交出兩個東西：原始匯出資料，以及內有檔名、大小、摘要、匯出時間與欄位說明的文字檔。接收的人先讀清冊、重新對檔案算一次摘要，核對後再跑加總。如果結果不同，可以從具體差異開始，而不是先把分析程式整個換掉。若清冊的指紋找不到任何一份候選，最省時間的下一步是請寄件人從原始位置重新傳一次，而不是挑一份日期看起來最合理的檔案硬用。</p>
+<p>清冊的摘要應當在檔案定型後才算。若你為了讓 Excel 開啟時顯示正常而改動編碼、替文字檔補了換行，或為了分享而調整欄位，那其實是另一份衍生檔案。建議保留原始檔，給新檔名和摘要，再在清冊加一列說明改過什麼。如此一來，一份檔案對不上不是壞消息，而是有人看出手上的版本不同。兩個版本都可以有用途，只要別把它們混成同一個研究輸入。</p>
+<h2>最後一次交班檢查</h2>
+<p>假設你收到一個 zip，內含同樣的 CSV，但壓縮檔名和你收到的清冊不同。看到這個差異，不需要立即否定整包。先對應清冊描述的對象：寫的是 zip 的摘要，就核對未解壓的 zip；寫的是 CSV 的摘要，就解壓後核對 CSV。把兩者混用一定會得出意料之外的數字，因為它們本身就是不同的位元組。實務上若外層和內層都很重要，可以各留一列，讓下一個人選對目標。</p>
+<p>摘要一致回答的是「這份內容有沒有對上」，不是「清冊上的人名是不是真的」。如果摘要與檔案由同一份來路不明的附件傳來，對方也可能把兩者一起換掉。需要確認寄件來源時，應該改走團隊本來認得的傳輸管道，或使用有明確簽署身分的交接流程。把這兩個問題分開，驗收時就可以寫得很清楚：哪一份檔案比對通過、數字是否對上，以及寄件來源從哪裡確認。這三句能逐一核對，沒有留下「已確認沒問題」這種讓人無法接手的結論。</p>
+<p>另一個小測試：把收件的檔案改成別的名字，但不要改內容，再重新讀入兩者。檔名那欄會走向不同，摘要仍相同。這個練習和最初「同名但內容不同」剛好相反，兩邊合起來就能看清楚資料清冊應該各保留什麼：名字是為了找得到，指紋是為了核對內容，來源說明是為了理解它該用在哪裡。下次交接可先填好這三句，再把檔案放進共享資料夾。</p>
+<p>當分享的檔案開始累積，可以在清冊多放一欄「這份來自哪一版」。有了這欄，就能把原件、清理後的表格、最後算出的報告串起來。哪天有人發現早上用了錯的原件，只需要沿著清冊找受影響的結果，不必叫每個人在聊天裡回想自己選的是哪個附件。</p>
+<p>若清冊要長期留在團隊內，我會把日期也寫成帶時間與時區的一整欄。回到某次匯出時，日期是查找門牌；摘要是敲門後核對是不是這份。兩者都寫進來，值班的人就不會從一串深夜紀錄裡挑出與白天重名的一份。對不常看程式的人，可以把核對結果附在清冊下方，用一行白話說明哪次交接已確認，並保留那次核對所用的檔名。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/hashlib.html">Python hashlib 文件</a></li>
+<li><a href="https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html">GNU Coreutils：SHA-2 utilities</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/diff-endpoints/"><small>上一篇</small>Git diff 的兩點和三點，差一個點差在哪</a><a href="/series/procmon-config-fallback/"><small>下一篇</small>看見 NAME NOT FOUND，先別喊抓到 Bug</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

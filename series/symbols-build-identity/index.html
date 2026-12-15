@@ -4,4 +4,48 @@
 <meta property="og:title" content="崩潰位址不夠，先確定你拿到同一份符號"><meta property="og:description" content="版本文字相同，不能保證建置產物和符號能正確對上。"><meta property="og:url" content="https://npcmike.com/series/symbols-build-identity/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 13 / 20 · 短讀</span></p><h1>崩潰位址不夠，先確定你拿到同一份符號</h1><p class="summary">版本文字相同，不能保證建置產物和符號能正確對上。</p><p>兩份都叫 1.2.0 的執行檔，一份開偵錯，一份啟用最佳化，位址可能完全不同。硬套錯檔，就可能把正確的位址變成一個看似合理但其實錯的函式名。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>崩潰報告 + 模組識別 → 找到同次 build 的符號 → 映射函式與行號</code></pre></figure><p>CI 保留與建置產物對應的 PDB 或 ELF 除錯檔，並保存來源版本與產物識別碼。分享報告用模組相對位址和必要的堆疊片段，不直接把可能含密鑰的整份 dump 放到公開工單。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/symbol-path">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/safe-watchpoints/"><small>上一篇</small>誰改了這個數值？用監看點，不用到處加 printf</a><a href="/series/guard-stack-canary/"><small>下一篇</small>Stack canary 是警報器，不是記憶體安全本身</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 13 / 20 · 短讀</span></p><h1>崩潰位址不夠，先確定你拿到同一份符號</h1><p class="summary">版本文字相同，不能保證建置產物和符號能正確對上。</p><h2>摘要</h2>
+<p>同一個函式名稱出現在兩份建置中，不代表它位在同一個地址，也不表示裡面的程式碼一樣。分析故障時，若用另一版程式的符號套在目前位址上，工具可能印出一個看似熟悉的函式名，卻把調查帶往不相干的地方。本篇使用兩份本機可執行檔，保持產品名字一樣，只改一個自訂建置標記與加總運算。接著對照檔案內的識別資料和外部分離符號，練習建立能檢查出配錯版本的報告。程式沒有故障，卻可以安全驗證故障調查最容易忽略的前置步驟。</p>
+<h2>研究問題</h2>
+<p>如果一份事故紀錄只有執行檔名和行號，分析者怎麼知道眼前的符號是不是來自同一次建置？本篇要區分產品版本字串、內容雜湊、連結器提供的建置識別與執行時載入座標。前兩項適合溝通和檔案核對，建置識別對工具挑選符號有用，載入座標則回答事故發生時該模組放在哪。這幾項不是互相替代；在重跑實驗時請保留一張有這些欄位的清單，並明確標出哪些欄位來自執行時、哪些來自磁碟檔案。</p>
+<h2>原理：把名字、身分、位置分欄</h2>
+<p>一個執行檔在發行後可能被包裝、加入簽章或去除一部分除錯資訊。檔案雜湊可以說明兩份位元組是否相同，但發行檔與除錯檔的工作不同，本來就不應期待兩者雜湊相同。ELF 的建置識別是連結階段留下的一段資料，對應的完整檔、裁掉除錯內容的發行檔與分離符號檔可以保留同一個識別。這讓工具有機會在不要求檔案完全相同的情況下選擇符合的符號。若後續流程對同一檔再做處理，也要檢查它到底保留了哪些識別資料，不要將任何工具的輸出當成普遍保證。</p>
+<p>在實際故障報告還需要另一項：該模組載入時的位址。假設兩次執行載入位置不同，就算發行檔位元組完全相同，當下紀錄的絕對位址也可能不同。這時應保留模組範圍與該模組內的相對位置，連同模組身分分欄記下來。記事故時沒有取得模組範圍，便先標註缺少資料，不能拿另一台機器現在的模組位置來填。那個位置只說明另一個執行當下，不保證與事故當時一致。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>名字：delivery-helper               讓團隊知道是哪種程式
+身分：建置識別、實際工件 SHA-256     找到同一次建置的檔
+位置：模組基址及其中相對位置          找到該次執行何處發生
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>用有 GNU Binutils 的 Linux 環境，把下面存成 delivery.c。兩份程式都輸出一筆固定金額；第二份版本不同只改變常數。以不同子目錄保留同一執行檔名，刻意模擬主機上多份相同名稱產物。實驗不使用真實崩潰，也不需要從其他程序匯出記憶體。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+#ifndef BASE_FEE
+#define BASE_FEE 11
+#endif
+
+int quote(int amount) { return amount + BASE_FEE; }
+
+int main(void) {
+    printf(&quot;%d\n&quot;, quote(20));
+    return 0;
+}
+</code></pre><pre tabindex="0"><code>mkdir -p build-a build-b
+cc -g -Wl,--build-id delivery.c -o build-a/delivery
+cc -g -Wl,--build-id -DBASE_FEE=13 delivery.c -o build-b/delivery
+objcopy --only-keep-debug build-a/delivery build-a/delivery.debug
+objcopy --strip-debug build-a/delivery build-a/delivery.ship
+readelf -n build-a/delivery build-b/delivery build-a/delivery.debug build-a/delivery.ship
+sha256sum build-a/delivery build-a/delivery.ship build-a/delivery.debug
+</code></pre><p>先執行兩個完整版本，預期分別印三十一與三十三。然後用 readelf 對照輸出中的建置識別，而不是把完整終端畫面當作一個字符串逐字比較。兩個由不同輸入編譯的執行檔，在這種正常生成建置識別的流程中應能分辨；A 的分離符號和 A 的發行檔則應有相同識別。如果使用的連結器不支援上列選項，請先核對工具版本；沒有該資料不能因此說兩個檔必然相同，也不可以自己手動把某份符號改成相同名字假裝已配對。這些數值是核對目標，應以你收到的本機輸出實際驗收。</p>
+<p>接著貼一份自己整理的表：A 完整檔能否找到除錯欄位、A 發行檔能否找到、A 符號檔的識別是否相同、B 的識別是否不同。加一組檔案雜湊做側證。A 完整檔與 A 發行檔的雜湊應不同，因為裁除了資料。這正好證明兩類識別用途不同：你在歸檔時需要保留可確認實際下載檔完整性的雜湊，在配符號時還需要知道那份符號應對哪個建置。多存一欄名稱並不等於保留了這兩項證據。</p>
+<h2>結果怎麼判讀</h2>
+<p>遇到符號配錯，最明顯的情形是沒有行號。但更難抓的是工具仍能顯示部分名字：例如函式名字在兩版都存在，名稱解析看起來合理，然而內容已改動、行號和區域變數對不上。這時若只看第一個可讀名字，就可能把版本錯當作原始碼錯。先在表裡勾選「已知事故模組是哪個工件」，再勾選「符號屬於這個工件的建置」。欠缺任何一項時，把函式推估留作假設，不急著要求某個模組的維護人員修一段完全不同的程式。</p>
+<p>如果要做更嚴格的重跑，改用不同資料夾重新產生兩個檔，核對名稱仍不足以識別。若來自兩次相同編譯條件的建置恰好相同，這是好消息：可能代表建置輸出可用相同紀錄對照。但一次相同不代表每台主機都能重建；工具版本、輸入檔與建置選項仍須記錄。反過來，兩次功能完全相同但識別已不同，也不能忽略識別，只說「這兩份邏輯很像」。符號是關於實際成品的對照，不是產品功能比較。</p>
+<h2>平台移轉與交班</h2>
+<p>Windows 上也有相同問題，但 PDB 的匹配資料與 ELF 欄位不是同個格式，操作步驟不能直接照搬。應使用該環境支援的符號載入檢查，並且保留可執行模組對應的發行資料。在整理跨機器故障時，最少要有模組名稱、該模組的身分、具體版本來源、載入位置或相對位移與符號載入是否成功。沒拿到符號不是終點：仍可以先記下正確的模組與相對位置，等之後取得對應工件再解讀。不應把某個工具顯示問號的結果悄悄換成另一版看似合理的函式名，否則下一位接手的人就失去了從證據重新定位故障的機會。</p>
+<p>若事故資料會傳給外包人員，只擷取模組清單和相關的符號配對結果。不要把整份記憶體快照當成第一件交付物，其中可能留有文件內容或帳號資料，而這一輪研究並不需要。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Separate-Debug-Files.html">GNU GDB：Separate Debug Files</a></li>
+<li><a href="https://sourceware.org/binutils/docs/binutils/objcopy.html">GNU Binutils：objcopy</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/safe-watchpoints/"><small>上一篇</small>誰改了這個數值？用監看點，不用到處加 printf</a><a href="/series/guard-stack-canary/"><small>下一篇</small>Stack canary 是警報器，不是記憶體安全本身</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

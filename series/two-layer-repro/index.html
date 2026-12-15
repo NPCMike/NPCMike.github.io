@@ -4,4 +4,39 @@
 <meta property="og:title" content="問題重現要寫兩層：怎麼做、怎麼知道有問題"><meta property="og:description" content="用看得見的驗收條件取代「好像正常」。"><meta property="og:url" content="https://npcmike.com/series/two-layer-repro/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 11 / 20 · 短讀</span></p><h1>問題重現要寫兩層：怎麼做、怎麼知道有問題</h1><p class="summary">用看得見的驗收條件取代「好像正常」。</p><p>在自己做的圖表程式重現一個顯示錯誤。三個步驟可能只有開啟、匯入、切換時區；驗收條件卻要寫清楚：「橫軸顯示 09:00，而且原始時間戳沒被重寫」。</p><p>把環境與資料放在前面，操作後面接預期與實際結果。這樣接手的人不需要替你猜「跑成功」指的是不報錯，還是資料正確。一張只拍到結果的截圖也可以搭配可以核對的數字。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>版本 + 合成資料 → 操作 → 實際／預期 → 驗收</code></pre></figure><p>每次修完都用同一份條件重跑。若只在特定時區發生，就再加一個不同時區的對照。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/trace-correlation-id/"><small>上一篇</small>查匯出壞在哪，先替一次操作編號</a><a href="/series/schema-negotiation/"><small>下一篇</small>加一個欄位，為什麼舊程式就讀不懂了</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 11 / 20 · 短讀</span></p><h1>問題重現要寫兩層：怎麼做、怎麼知道有問題</h1><p class="summary">用看得見的驗收條件取代「好像正常」。</p><h2>摘要</h2>
+<p>有人回報匯出清單「順序怪怪的」，維護者照著步驟走一遍，覺得看起來沒問題。兩週後另一人又報同一件事。通常不是兩個人誰眼睛不好，而是報告只有操作，少了對結果的判斷規則。本篇使用三件帶同分的虛構商品，做出一個在某些輸入順序下才容易被看見的排列問題。你會寫出兩層筆記：先讓接手的人知道如何走到同一個畫面，再明確說什麼證據支持結果確實不對。最後會換一份輸入，看看報告寫得準不準。</p>
+<h2>問題：步驟沒有答案，驗收就會隨人改</h2>
+<p>假設規格是商品按照分數由高至低排列，同分則按名稱字母順序排列。回報的人排序後覺得兩個同分商品次序不對；維護者則只檢查高分有沒有在前面。兩人看的是同份輸出，但期待不同。說「請先開啟清單，選排序，再匯出」夠走到那個畫面，卻不足以選出這兩種判讀中哪個對。還需要一條獨立的判準：「同為八十的 Amber 應排在 Birch 之前。」這樣雙方都能對同一行輸出作出同一個判斷。</p>
+<p>這兩層各有常見缺漏。操作層常忘了起始狀態，例如把「載入現有專案」當成默認事實，但接手的人從空白專案開始，導致輸出原本就不同。驗收層常用「正確」「修復」「成功」這類過於寬的字，不說實際哪個欄位應看見什麼。好的報告會讓沒有參與原始研究的人照做後，有一個能寫下明確通過或不通過的標準；遇到意料外的輸出，也能對照看是資料、流程還是判準本身先出現變化。</p>
+<h2>方法：先設計能看出差異的樣本</h2>
+<p>把下方程式存成 <code>sort-case.py</code>，在 Python 3 執行。資料第一列刻意先放名稱較後面的 Birch，這樣若程式只是依分數排序，兩筆同分會保留原來順序。第三筆分數多十分，用來確認主要順序仍做對。先執行，再對照印出的三欄，不要只看最後一行總通過與否。這不是在比排序函式聰不聰明，只是拿一個容易辨認的案例驗證筆記是否足以定位問題。</p>
+<pre tabindex="0"><code>rows = [(&quot;Birch&quot;, 80), (&quot;Amber&quot;, 80), (&quot;Cedar&quot;, 90)]
+expected = [&quot;Cedar&quot;, &quot;Amber&quot;, &quot;Birch&quot;]
+score_only = sorted(rows, key=lambda row: -row[1])
+both_keys = sorted(rows, key=lambda row: (-row[1], row[0]))
+for label, output in [(&quot;score only&quot;, score_only), (&quot;both keys&quot;, both_keys)]:
+    names = [name for name, _ in output]
+    print(label, names, &quot;PASS&quot; if names == expected else &quot;CHECK&quot;)
+</code></pre><figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>操作層：載入三列 → 使用某種排序 → 顯示名稱
+驗收層：第一名 Cedar；同分 Amber 必須先於 Birch
+                   ↑ 盯同分的兩個位置
+</code></pre></figure>
+<h2>結果：同一組步驟可以有兩種判讀</h2>
+<p>預期第一種排序會印出 Cedar、Birch、Amber，第二種則印出 Cedar、Amber、Birch。第一種同樣把高分排在前面，因此如果測試只有檢查第一名，兩個結果都過。相反，若回報直接聲稱「整個排序都壞掉」，也會讓執掌維護的人以為連分數方向都錯。精準的回報應該分開說：主要分數順序正確，同分時第二順位未套用；目前觀察到的就是兩個同分名字的位置對調。</p>
+<p>把輸入順序改成 Amber 在前、Birch 在後，再跑同一題。預期這回兩個版本看起來一樣。這解開了「我這裡怎麼正常」的爭論：有些輸入剛好就符合本該得到的順序，即使程式遺漏第二規則，也看不出問題。這不是把失敗藏起來，而是讓你能說清楚什麼時候現象會被掩蓋。給測試人員的第一份資料應該選用能區別兩種解釋的這一份，而不是拿真實數百筆亂序資料要求人用肉眼猜。</p>
+<h2>把兩層各寫成三句</h2>
+<p>操作層可以寫：一，從空白環境載入附檔的三列；二，在不修改名稱與分數的前提下執行排序；三，查看匯出結果的名稱欄。驗收層則寫：原始列序是 Birch、Amber、Cedar；預期輸出是 Cedar、Amber、Birch；實際結果在同分位置出現 Birch、Amber。用同一個名詞稱同一個欄位，避免一段寫名稱，另一段寫商品標籤而讓接手的人誤以為畫面上有兩欄。不要把預期結果搬進第一步當前提，否則新手可能先手動調完順序，問題自然不會出現。</p>
+<p>若事情和畫面有關，可以補截圖，但畫面應包含足夠看出規則的資料，而不是只截紅圈或一句錯誤訊息。最簡潔的一張圖是能同時看到兩個八十分項目、目前順序與排序欄位。畫面旁另留一份機器可讀的三列資料，之後做自動測試時就不必反抄截圖。當實際結果有兩種可能分支，記有哪些條件會走到哪個結果；不知道條件時先誠實說「某幾輪出現」，再保留每輪輸入與結果，不宜靠挑一個最戲劇化的截圖代替全部觀察。</p>
+<h2>隔天讓不同的人照單排查</h2>
+<p>我會請一位沒看過第一輪的人，只照筆記跑一次，請他自述「我看到了哪些值，所以判定沒有通過」。若他回答「跟你的畫面不一樣」，追問是哪兩個值。能指出 Amber 在 Birch 之後就足夠；他無需知道你原先用哪一套函式，也不用先同意你猜的原因。若照做後完全正常，把當時的輸入順序和版本放一起對照，先驗證是否和練習裡換順序的情況相同。這種分歧是報告本身的試金石，不是要讓不同的人比誰較擅長抓錯。</p>
+<p>最後做一個延伸：將其中一筆分數改成七十九，讓三筆分數互不相同。這時兩條排序規則確實不會產生差別。如果有人以此判定修好了，你就可以用前面的同分樣本檢查「通過」究竟是問題改善，還是這個例子沒走到第二順位。最有用的測試紀錄會保留一個能顯示錯誤的材料，附上一個合理但不會出錯的對照，並說明唯一改過的條件。以後別人要重寫測試流程，也知道哪個條件不能隨手換掉。</p>
+<h2>測試和人的語言之間怎麼轉換</h2>
+<p>寫自動檢查時，可以把預期名單和實際名單都留在失敗輸出。不要只有「SORT ERROR」或「找不到預設項目」，因為這兩句看不見命令的判準，也分不出哪個項目出了問題。維護者看到差異時最先需要知道實際結果，不必立刻打開程式碼。如果真實資料包含個人資料，改提供一個能觸發同樣排列問題的合成樣本就可以，不必為了回報排版把原始清單交給所有人。</p>
+<p>反過來，請報告作者試著分析一個完全不同的練習：名單順序沒有問題，但匯出少一列。操作層仍可能是完全相同的三句，驗收層卻要檢查應有幾列與缺哪個識別。兩個問題可以共用同一條操作腳本，卻不宜合成一個模糊的通過條件。把輸出差異分欄，維護者便能清楚回覆「排列修好，資料漏列仍在」，也不會因為一個問題關單就把另一項一起忘掉。這讓簡短的回報靠內容精確，而不是靠多加截圖或整頁規格才有份量。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/howto/sorting.html">Python：Sorting Techniques</a></li>
+<li><a href="https://docs.python.org/3/library/unittest.html">Python：unittest 的斷言與測試資料</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/trace-correlation-id/"><small>上一篇</small>查匯出壞在哪，先替一次操作編號</a><a href="/series/schema-negotiation/"><small>下一篇</small>加一個欄位，為什麼舊程式就讀不懂了</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

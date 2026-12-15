@@ -4,5 +4,55 @@
 <meta property="og:title" content="指標旁邊那個長度，單位到底是什麼？"><meta property="og:description" content="把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。"><meta property="og:url" content="https://npcmike.com/series/span-and-length/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 07 / 20 · 短讀</span></p><h1>指標旁邊那個長度，單位到底是什麼？</h1><p class="summary">把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。</p><p>音訊程式把 3 個 16 位元樣本傳給分析器。若一層傳「3 個樣本」，下一層卻當成「3 bytes」，就會讀錯框。std::span 可以一併傳範圍與型別，但仍要驗證外部要求的偏移量，並留心底層資料生命。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>緩衝區：[樣本][樣本][樣本] → elements: 3
-若每元素 2 bytes → bytes: 6</code></pre></figure><p>在變數名稱寫出單位，例如 byte_count 或 sample_count。送給 I/O API 前在同一層轉換單位；清單中的整體長度、切片長度和實際可讀長度都應能互相對上。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/borrowed-view-lifetime/"><small>上一篇</small>string_view 看得到文字，不代表它保管文字</a><a href="/series/integer-size-guard/"><small>下一篇</small>先檢查能不能乘，再去算要配置多少</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 07 / 20 · 短讀</span></p><h1>指標旁邊那個長度，單位到底是什麼？</h1><p class="summary">把資料位置和元素數放在一起，但別期待 span 替你檢查每一次索引。</p><h2>摘要</h2>
+<p>把兩個數放到介面簽章裡，不代表它們的意思會自動跟著函式走。一個模組送出某批讀值和一個長度，另一個模組如果把長度當位元組而不是樣本數，結果會靜悄悄地不一樣。本篇用合法的本機氣象讀值做實驗：先以 span 表達一連串有型別的資料，再用 as_bytes 顯式轉成連續位元組，最後檢查切片究竟按哪個單位進行。學會這個區分後，不只更容易讀 C++ 容器接口，也能寫出不讓檢查者猜單位的交接紀錄。</p>
+<h2>研究問題</h2>
+<p>介面的參數叫 length 或 size 時，接收方靠什麼知道要以元素、位元組還是可見字元計數？這次先固定源資料，不研究例外編碼或其他平台的表示，只比較同一批三筆讀值從元素與位元組兩種角度到底有多長。再加入一項驗收：切出後兩筆讀值時，輸出是否仍對應後兩筆資料，而不是從第二個位元組就開始。研究要區分視圖帶來的清楚介面、儲存區是否繼續有效、與資料業務語意是否合格。這三件事應各自寫測試，不用「這個型別比較安全」把三個答案都帶過。</p>
+<h2>背景：有資料型別才知道格子有多寬</h2>
+<p>陣列的開頭位址只記錄第一格在哪裡。若每格是兩位元組的整數，三格在常見的八位元位元組平台上佔六位元組。此時說「三」可能是在數格子，說「六」是在數儲存空間。指標運算是依所指物件的型別前進，不是每一加一就無條件移動一位元組。相反地，若介面收到的是逐位元組觀察用的資料，它可以按一位元組前進，卻不應直接假設那裡一定是對齊良好的整數陣列，也不能自行替每一串位元組指定正確的編碼。</p>
+<p>span 把一段相鄰元素的開始位置與元素數量合在一起。呼叫者知道內容由陣列或某個容器提供，函式只需要視圖，不需要把原容器複製過去。這使得只讀資料的介面更輕量，也更容易理解元素是什麼；它不會把生命週期變成永久有效，也不表示每個操作都幫你做界線檢查。對 runtime 取得的索引或長度，應先確認其範圍，再選取切片。程式若只記住 span 這個名字，就容易漏掉它被放進哪個容器、或被重用到哪個時間的事情。先盤點資料的持有者，再談每一格如何被數量標示。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>元素視圖   [ 12 ][ 35 ][ 41 ]   size = 3
+位元組視圖 [· · ][· · ][· · ]   size_bytes = 6（此範例平台）
+切後兩個              [ 35 ][ 41 ]   依格切，不依原始位元組切
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>把以下存作 samples.cpp，用支援 C++20 的編譯器。陣列在函式結束前一定有效，操作全程用唯讀視圖。sample_sum 的工作只管加總樣本，不負責決定輸入是不是合法的氣象資料；測試使用固定的小值。記錄環境是不是一般八位元位元組的主機，因為下面印幾位元組取決於實際型別表示。</p>
+<pre tabindex="0"><code>#include &lt;array&gt;
+#include &lt;cassert&gt;
+#include &lt;cstdint&gt;
+#include &lt;iostream&gt;
+#include &lt;span&gt;
+
+unsigned sample_sum(std::span&lt;const std::uint16_t&gt; samples) {
+    unsigned total = 0;
+    for (std::uint16_t x : samples) total += x;
+    return total;
+}
+
+int main() {
+    const std::array&lt;std::uint16_t, 3&gt; input{12, 35, 41};
+    const std::span&lt;const std::uint16_t&gt; samples(input);
+    const auto bytes = std::as_bytes(samples);
+    const auto tail = samples.subspan(1);
+    assert(samples.size() == 3);
+    assert(bytes.size() == samples.size_bytes());
+    assert(sample_sum(tail) == 76);
+    std::cout &lt;&lt; samples.size() &lt;&lt; &#x27; &#x27; &lt;&lt; bytes.size() &lt;&lt; &#x27; &#x27;
+              &lt;&lt; sample_sum(tail) &lt;&lt; &#x27;\n&#x27;;
+}
+</code></pre><pre tabindex="0"><code>c++ -std=c++20 -Wall -Wextra samples.cpp -o samples
+./samples
+</code></pre><p>把輸出的三欄分別標成樣本數、位元組數、後段總和。兩個長度不是衝突的紀錄，而是同一份資料在不同單位下的描述。接著嘗試把最後一筆改成四十二，重跑程式。要先修改檢查的總和才會通過，改好的預期值是七十七，但另外兩個長度應保持相同。這輪實驗故意不增減任何樣本；如果兩個長度變動，先看你究竟修改了原本的一筆內容，還是增減了陣列元素。將修改預期列在建置指令旁邊，可以避免看到新的結果才回頭替它找理由。</p>
+<p>下一輪將陣列加上一筆二十。先算原本第二筆到最後的和是九十六；再將陣列長度和原始檢查都同步更新成四筆。一般平台上位元組數跟著從六變八；span 的後段仍從第二筆起算，而不是跳過一個位元組後開始重新解讀。在報告中請把這兩輪的對照放一起：只改一筆內容時，總和變而長度不變；增加一筆時，總和與兩種長度都改變。這是能獨立檢查單位是否正確的最小矩陣。</p>
+<h2>結果怎麼判讀</h2>
+<p>實際以本機 GCC 的 C++20 模式建置，程式印出三、六、七十六。</p>
+<p>原始版本在一般平台應印三、六、七十六。沒有那麼重要的是印出的數字是不是固定寫死的六，重要的是它必須符合元素數量乘每個元素儲存空間的關係。對照讀者拿到的程式時，若一段接口把 length 直接設成容器元素數，又將它傳到以位元組讀取的處理器，就會出現送出的資料不完整；相反之，若將位元組總數原封不動地交給按元素走訪的介面，則描述的元素範圍不是原來那一段。做防禦性審查，一開始就把變數叫 sample_count 或 byte_count，能比在呼叫點旁補一般註解更直接地留下單位。</p>
+<p>換一種資料型別是很有用的交叉測試。在研究環境以普通逐位元組資料取代較寬整數時，元素數和位元組數會剛好相同。如果當初只拿逐位元組資料管線做測試，長度單位錯用可能完全看不出來。要找這類介面問題，挑一組型別尺寸不等於一的資料，再加上一個切片案例，才能驗證到底是在某種資料剛好吻合，還是契約真的一致。這類比較不必故意超出原範圍才會有收穫：直接檢查兩種單位是否符合預期值，以及切片使用哪一型別的視圖，已能建立不少證據。</p>
+<h2>應用到檔案和文字介面</h2>
+<p>把讀值送去檔案時，不要因為 as_bytes 能取得物件表示，就將那份表示等同於穩定的檔案格式。跨作業系統或版本的格式，需要另決定用幾位元組保存每一欄、採哪種位元組順序、如何表示有號資料。如果使用可能包含填充的型別，更不宜拿整份表示當欄位規格。本文的轉換只拿來對照總長度，沒有承諾可以把它讀回到任意平台。實際撰寫介面時，先在型別或欄位名稱表達單位，再列出輸入缺值、空資料或元素數量不符時怎麼處理。本篇的輸出可以直接核對這個習慣：不是問這個函式有沒有長度參數，而是要問「誰提供它、用了什麼單位、怎麼驗證它沒有被另一層誤解」。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://eel.is/c++draft/views.span">C++ 標準工作草案：span</a></li>
+<li><a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Ri-array">C++ Core Guidelines：不要用單獨的指標傳陣列</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/borrowed-view-lifetime/"><small>上一篇</small>string_view 看得到文字，不代表它保管文字</a><a href="/series/integer-size-guard/"><small>下一篇</small>先檢查能不能乘，再去算要配置多少</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

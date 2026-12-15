@@ -4,5 +4,50 @@
 <meta property="og:title" content="做一份以後不怕改壞的黃金樣本"><meta property="og:description" content="讓自製解析器的小錯有地方被看見。"><meta property="og:url" content="https://npcmike.com/series/synthetic-golden-file/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 09 / 20 · 短讀</span></p><h1>做一份以後不怕改壞的黃金樣本</h1><p class="summary">讓自製解析器的小錯有地方被看見。</p><p>匯入舊版筆記檔時，一筆包含「月台、出口」的描述會拆成兩欄。先用兩筆合成資料做一份小到肉眼可對照的輸入，另外保存預期 JSON。</p><p>測試驗證的是結構與值。對非契約性的空白和鍵順序，可先解析再比較；如果匯出的檔案必須逐位元一致，就另存成一項獨立測試。不要一看到測試失敗就更新黃金檔，先看差異是否真為需求。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>合成輸入 → 解析器 → 實際結果
-                 對照 → 預期結果</code></pre></figure><p>固定時區、排序與語系，讓同一份測試能在不同開發電腦執行。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/csv-text-encoding/"><small>上一篇</small>中文進了 CSV 就變問號，應該先打開哪裡？</a><a href="/series/trace-correlation-id/"><small>下一篇</small>查匯出壞在哪，先替一次操作編號</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 09 / 20 · 短讀</span></p><h1>做一份以後不怕改壞的黃金樣本</h1><p class="summary">讓自製解析器的小錯有地方被看見。</p><h2>摘要</h2>
+<p>維護報表匯出的人想把舊版整理成乾淨一點的函式。改完後測試全部失敗，別人按下更新預期結果，測試就轉綠了。隔天才發現舊版保留的零元項目已不見。問題不在於做了樣本，而在於沒有人寫清楚為什麼這份輸出值得保留。這篇做一份極小的報表樣本，讓讀者分辨「只是輸出格式不同」與「產品原先承諾的內容被改掉」。你會造出一份簡單的黃金檔、一個故意有錯的輸出，還會留下未來要換黃金檔時的決策紀錄。</p>
+<h2>問題：保護的是產品行為，還是偶然的排版？</h2>
+<p>黃金樣本通常是一組固定的輸入和經過審閱的預期輸出。往後每次改程式，再拿同一份輸入跑過，結果有差異就請維護者讀。這方法的好處不是它能自動分辨一切，而是你有一份穩固的材料可討論。最麻煩的情形，是測試存一份沒有說明的輸出，把短期變化和長期要求混在一起。譬如標題後多一個空格，只是排版處理變動；一筆有效的零元項目消失，卻可能讓月底報表少一個品項。兩種差異不應用同一套審查理由。</p>
+<p>這個實驗從一項明確的需求開始：匯出是對照原始資料的清單，每列都重要，包括價格是零的樣品。行尾格式由閱讀工具負責呈現，不當成產品要求。資料裡另外放一個非零品項，避免測試只碰到特殊值，無法確認基本形式也對得上。寫好這兩句再建立黃金檔，才能知道它是一份用來回答問題的基準，不是最新程式吐出什麼就貼什麼。</p>
+<h2>方法：讓差異指出錯在哪一行</h2>
+<p>用 Python 在新資料夾跑下方程式。輸入固定為樣品與一般商品各一件。基準文字在程式裡只用兩行寫出，等檢查完可以獨立存成資料檔。程式中第二個匯出結果刻意去掉零元那行，用來測試比較是否有能力抓出不符合需求的改動。這份程式只檢查自己做的練習資料，不需要連線或開啟任何其他檔案。</p>
+<pre tabindex="0"><code>from difflib import unified_diff
+
+items = [(&quot;sample&quot;, 0), (&quot;regular&quot;, 25)]
+golden = &quot;sample,0\nregular,25\n&quot;
+
+def export(rows):
+    return &quot;&quot;.join(f&quot;{name},{price}\n&quot; for name, price in rows)
+
+def compare(label, actual):
+    expected_lines = golden.splitlines(keepends=True)
+    actual_lines = actual.splitlines(keepends=True)
+    delta = &quot;&quot;.join(unified_diff(expected_lines, actual_lines,
+                                 fromfile=&quot;reviewed&quot;, tofile=label))
+    print(label, &quot;OK&quot; if not delta else f&quot;DIFF\n{delta}&quot;)
+
+compare(&quot;unchanged&quot;, export(items))
+compare(&quot;missing-free&quot;, export([row for row in items if row[1] != 0]))
+</code></pre><figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>兩筆人工設計的輸入
+    ├─ 預期：樣品與商品都要出現
+    └─ 觀察：程式這一版實際輸出
+                ↓
+          讀每一個不同
+</code></pre></figure>
+<h2>結果：測試變紅時，先讀它指出什麼</h2>
+<p>預期第一組顯示相同；第二組列出從審核過的輸出移除 <code>sample,0</code>。這是一個已知會走錯的樣本，因而能檢查比較本身有沒有作用。只跑第一組並得到通過時，還不能確定不是程式不小心拿了同一份輸出互相比；加第二組明確預期必須失敗的資料，至少知道有看見那一行不見。如果測試框架把差異訊息藏起來，可以讓它在失敗時列出兩行，而不要只給一行通過或未通過，讓人必須再做一遍才知道錯在哪。</p>
+<p>接著嘗試只更改輸出的最後換行，或把表格行尾由一種系統的寫法改成另一種。對照需求，這種差異是否需要讓測試變紅？若介面規格要求逐位元組給下游驗簽，當然有必要。若產品真正承諾的是讀下去有兩列，則可以先用同一個讀表方式取得資料格，再比較資料本身。這個案例我會選後者作為業務資料的驗收，另保留一個小測試確認匯出能被閱表器讀。動手的選擇取決於要守住哪一層；不是哪種測試「看起來比較嚴格」就比較有價值。</p>
+<h2>何時應該更新樣本</h2>
+<p>如果產品真的改成不列樣品，應該先有一份需求說明和畫面或資料的使用方式。把這段理由寫進更新測試的提交，並更新樣本旁的簡短敘述。接手的人就能明白未來「沒有零元列」是正確結果，和這次因為程式清理而讓列掉了並不一樣。若沒有說明，只要有人拿最新輸出覆蓋黃金檔，測試就會無聲地背離原始需求；團隊等於用程式自己當裁判，裁判每次改口時都算過關。</p>
+<p>整理實務資料時，我會讓樣本一眼看得完。長達千行的檔案當然也能當回歸檢查，但遇到問題應先做一份更小的對照，讓一行差異能說清楚案例。放一個零元、一個一般數字、一個含逗號的名稱，比把一整週資料搬進測試目錄更容易維護。若某個輸出欄位本來每天都變，例如產生時間，可由呼叫方給一個固定時間再比，或把時間欄另外驗證，別把全份資料的要求一起放寬。樣本故意和真實規模不同也沒問題，只要它正好有你想守住的條件。</p>
+<p>最後驗收方式是請一位沒有寫程式的同事，只看樣本旁的兩句需求，預測兩組輸出應該怎麼判。如果他看見一行不見後能指出是「零元樣品不該被漏掉」，這份檔案才稱得上有用的規格。如果他只能說「例子變了所以錯了」，再補一句它對使用者造成什麼不便。比如每週核帳人員會拿品項逐筆去勾，少了樣品，他看到的不是折扣，是貨單漏了一筆。這一句商業語意比很多斷言更能避免下次改錯。</p>
+<p>還可把樣本拆成兩個檔案：一份包含人工挑的輸入，一份只有此時已審閱的輸出。旁邊記資料單位、順序是否重要，以及哪些差異需找產品討論。讀者可以先把兩份檔案同時打開，不開發工具也能核對一圈。若兩個檔案一模一樣到看不出轉換目標，就加一個輸入與輸出理應不同的小例子，讓人知道不是對著同一份資料核對。不要藉由加入大量案例掩蓋一個未寫清楚的規則；先寫清賭注，再增加能覆蓋其他規則的測試。</p>
+<h2>把變更分兩次送審</h2>
+<p>如果同一輪工作同時改匯出介面和修資料規則，可以先把原行為寫成測試，或把兩種變更拆成前後兩次。第一個送審階段把既有樣本跑過；第二個送審階段才提出新需求和新樣本。不拆開時，審查的人很難局部地看出差異來自套件整理，還是來自欄位承諾改變。拆開後，第一輪的證據能保住原行為，第二輪的證據則能說清楚為何要換掉它。</p>
+<p>讀者可試著再加一筆價格相同、名稱不同的列，然後在刻意出錯的版本把兩筆依價格合併。這回差異會指出不是「錯在零」，而是同價商品不能被當成同一件。兩個案例保護不同規則，應分開寫出答案。若兩個錯誤共同以「資料筆數變少」出現，仍保留單獨測試，是因為修好其中一個程式行為，不代表就修好另一個。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://docs.python.org/3/library/difflib.html">Python difflib 文件</a></li>
+<li><a href="https://docs.python.org/3/library/unittest.html">Python unittest 文件</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/csv-text-encoding/"><small>上一篇</small>中文進了 CSV 就變問號，應該先打開哪裡？</a><a href="/series/trace-correlation-id/"><small>下一篇</small>查匯出壞在哪，先替一次操作編號</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -4,5 +4,53 @@
 <meta property="og:title" content="版本很多、回歸在哪一版？先做一個能打勾的測試"><meta property="og:description" content="二分找回歸版之前，要處理不穩定的結果。"><meta property="og:url" content="https://npcmike.com/series/merge-bisect-notes/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 16 / 20 · 短讀</span></p><h1>版本很多、回歸在哪一版？先做一個能打勾的測試</h1><p class="summary">二分找回歸版之前，要處理不穩定的結果。</p><p>舊版純文字匯出器保留換行，新版顯示成一行。找到一個確認正常的提交與一個確認錯誤的提交，先寫下最小輸入和預期結果。然後用 Git bisect 反覆標記中間版本。</p><p>如果某個提交無法建置，就標示略過，不能當成壞版。偶發不一致的驗收也先不要拿來二分：把測試固定到同一輸入和語系，每次多跑幾次確認穩定再開始。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>已知正常 ── 中間版本 ── 已知失敗
-                  └→ 重跑驗收再分類</code></pre></figure><p>最先判成壞版的提交是重要線索，但還要檢查是哪一行改動以及為何造成差異。<a href="https://git-scm.com/docs/git-bisect">Git bisect 文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/ctf-shift-handoff/"><small>上一篇</small>換班前五分鐘，別只在群組丟一句「我卡了」</a><a href="/series/two-windows-architecture/"><small>下一篇</small>決定先讀哪個程序：從畫出你的軟體邊界開始</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 16 / 20 · 短讀</span></p><h1>版本很多、回歸在哪一版？先做一個能打勾的測試</h1><p class="summary">二分找回歸版之前，要處理不穩定的結果。</p><h2>摘要</h2>
+<p>文字工具上個版本會保留設定，這個版本卻每次都恢復預設值。兩版中間有幾十筆提交，你不想一天打開幾十次程式猜哪次改壞。這篇從兩個已確認的端點出發，在自製的小倉庫植入一個能用布林結果判定的行為，再讓 Git 用二分方式挑版本。最後回到找到的第一個壞點，分別跑它和它的上一版。要回答的是「哪個提交首先帶出我們定義的症狀」，不是「輸出了誰的名字就把錯算給誰」。</p>
+<h2>問題：搜尋之前先定義找的是什麼</h2>
+<p>「新版本壞了」不容易測，因為同一版本有人成功、有人失敗，使用者又可能說的是兩個不同問題。這裡把問題明確化：給定相同的兩色選項，工具的唯一輸出應是較早儲存的藍色。拿同一個判斷去驗證起點與終點，起點能過、終點過不了，才有理由在中間找分界。若不能穩定分成兩個端點，先不要啟動歷史搜尋。可以先固定測試資料、清掉共用快取或寫一個對具體輸出做判斷的小程式。</p>
+<p>圖中提交刻意採用單一直線，沒有支線回合併；為了讓搜尋結果一眼可驗，錯誤一旦出現就一路維持到最新版本。這個安排比現實單純，但可以留下兩個重要觀念：二分搜尋的結果取決於你的好壞判準；它所標出的提交，應該要和直接相鄰前後版的實測互相支持。先用不會變的工作資料，才能集中看 Git 在做哪件事。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>A        B        C        D        E        F
+保留     保留     保留     改回預設  仍預設   仍預設
+[已驗證好]                 ↑             [已驗證壞]
+                       要找到的界線
+</code></pre></figure>
+<h2>方法：在練習倉庫建立六個提交</h2>
+<p>在 Git Bash 或類 Unix 終端執行下列命令。需要在新資料夾操作，這樣你不用暫停自己的專案，也不受原有未提交檔案干擾。每個提交的名字刻意不帶真實人的名字，因為要研究的是程式變化。用極短的 <code>saved.txt</code> 代替程式輸出：測試只認一行 <code>blue</code>。</p>
+<pre tabindex="0"><code>mkdir bisect-lab &amp;&amp; cd bisect-lab
+git init -b main
+git config user.name &quot;History Lab&quot;
+git config user.email &quot;history-lab@example.invalid&quot;
+for label in A B C D E F; do
+  case &quot;$label&quot; in A|B|C) color=blue ;; *) color=default ;; esac
+  printf &#x27;%s\n&#x27; &quot;$color&quot; &gt; saved.txt
+  printf &#x27;%s\n&#x27; &quot;$label&quot; &gt; version.txt
+  git add saved.txt version.txt
+  git commit -m &quot;version $label&quot;
+  git tag &quot;$label&quot;
+done
+git show A:saved.txt
+git show F:saved.txt
+git bisect start F A
+git bisect run grep -qx blue saved.txt
+git bisect reset
+git show D^:saved.txt
+git show D:saved.txt
+</code></pre><p>這個測試命令只問內容是否和藍色那一行完整相符。回傳成功當作正常，不符合當作壞。若改成只判斷檔案有沒有出現，就算讀到了預設色也會顯示通過，Git 當然找不到區別。可以先把測試命令手動在兩端執行確認回傳狀態。從版本名稱不能保證結果，測試應該對具體行為做判斷。結束後 <code>git bisect reset</code> 會退出這個搜尋流程，回到開始時所在的位置。</p>
+<h2>結果與判讀</h2>
+<p>預期會標出 <code>version D</code> 為第一個壞的提交。最後兩行輸出則依次顯示藍色與預設色，讓你知道結果不只是猜測。要寫進工單時，我會一併記「測試的完整判準」、「起點與終點的提交」和「第一個壞點與它的上一筆」。只傳給同事第一個壞點，當對方拿的是新資料或用別的判斷，就很難知道他找不到症狀是你的報告有誤，還是他重跑了不同問題。</p>
+<p>要注意「D 首次帶出症狀」不一定等於「D 裡最明顯的一行是根因」。例如 D 只是開始使用另一個舊函式，該函式原本就有錯，只是直到 D 才走到那條路。二分搜尋把你帶到一個值得取證的邊界，不是替程式因果做完所有推理。下一步我會比對 D 與前一版在同一輸入下走了什麼不同流程；若直接改掉整份 D 能讓症狀消失，也可記成暫時的關聯，仍要進一步找哪個最小改動能解釋差異。</p>
+<h2>不好量的版本怎麼處理</h2>
+<p>在真實專案裡，有些舊提交可能根本建不起來，或需要舊版工具鏈。這些結果和「成功編譯卻沒有保留設定」不是同一種壞。若你把所有建置錯誤一律判壞，搜尋可能很早停在一個與原問題無關的版本。做人工檢查時能把無法測的版本跳過，並在筆記寫清是哪一步失敗；用自動方式則要把無法驗收的狀態和已確定的行為失敗分開回傳。若關鍵交界處一串版本都不能量，報告改成一段可證實的範圍，不要在裡面憑日期選一筆當答案。</p>
+<p>另一種情況是問題曾出現、又消失、再出現。這樣就不再像圖右邊持續壞下去，不宜把一次輸出的界線當成史上第一宗。較有效的做法是先找每次發版的樣本快照，標記哪些確定好、哪些確定壞，再把你要研究的階段縮小到一段。當系統有多個修復與復發，你之後在圖上會得到幾條邊界，這比只把最新一個結果貼成唯一根因符合證據。</p>
+<h2>交班練習</h2>
+<p>請同事只看你的工單，不看 Git 的畫面，先用自己的話說哪個結果算過，再嘗試在分界的相鄰版本跑出一正一反。如果他用「沒有報錯」當正常，而你的判準是設定確實保留，就會得到兩個過關答案。這時錯的不是哪個人會不會用 Git，而是工單沒寫清楚通過的標準。能從一筆運作中的端點走到另一筆、得到同一個分界，也能說明這個分界目前證明了什麼，才算把一次搜尋交接乾淨。</p>
+<p>在交付前還可以把判斷命令包成只能接固定輸入的測試，讓後續修復提交跑一次。修好後最新版本會通過，而同一測試仍應能辨認當年的壞版。若反過來，最新版本通過是因為測試不再經過故障情境，兩個差異就都無法證明。把找到問題時的測試留下，能讓團隊在日後修改另一項功能時，再次查到同一行為是否退回原樣。</p>
+<h2>人工驗證也可以先用窄的判準</h2>
+<p>有些問題只能從介面看，例如下拉選單開過一次後才露出錯誤。這時不必為了能用完整自動工具，就推遲歷史檢查。先把人工步驟固定成同一串，例如每次用新的設定檔、儲存同一個值、退出、重啟並觀察選項。每次看見結果就在工單寫下一個能回想的證據，如實際讀到的字串，而不是貼一張整個桌面的截圖。當其中一輪無法判斷，再另外寫明原因，例如啟動失敗或視窗根本沒有出現。證明不了哪邊時，不要自己補一個好或壞。</p>
+<p>比較省時間的方式是先找一個成功和一個失敗的螢幕結果，用短句說明差在哪個欄位。後續若有人寫了自動化，先用這兩份結果反過來測試自動化是否得到一樣的分類。當兩者不同時，先問兩邊是不是觀察同一點，而不要因為一方自動執行就拿它當裁判。好的歷史搜尋靠的是清楚的分類，即使判斷過程需要人看，也一樣可以整理成有據可核的研究筆記。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://git-scm.com/docs/git-bisect">Git：git bisect</a></li>
+<li><a href="https://git-scm.com/docs/git-show">Git：git show 的物件與版本內容</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/ctf-shift-handoff/"><small>上一篇</small>換班前五分鐘，別只在群組丟一句「我卡了」</a><a href="/series/two-windows-architecture/"><small>下一篇</small>決定先讀哪個程序：從畫出你的軟體邊界開始</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

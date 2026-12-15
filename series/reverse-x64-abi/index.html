@@ -4,4 +4,35 @@
 <meta property="og:title" content="都是 x86-64，為什麼第一個參數不在同一個暫存器？"><meta property="og:description" content="拿兩個整數參數的自寫 add 函式比較。"><meta property="og:url" content="https://npcmike.com/series/reverse-x64-abi/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 07 / 20 · 短讀</span></p><h1>都是 x86-64，為什麼第一個參數不在同一個暫存器？</h1><p class="summary">拿兩個整數參數的自寫 add 函式比較。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>add(a,b)：Windows RCX/RDX；System V RDI/RSI</code></pre></figure><p>拿兩個整數參數的自寫 add 函式比較。Windows x64 前四個整數參數位置使用 RCX、RDX、R8、R9；System V AMD64 一般整數暫存器依序是 RDI、RSI、RDX、RCX、R8、R9。先標參數、回傳和值的語意，再讀實際指令。浮點、結構或變長參數有額外規則，這張簡表不能直接套。</p><p><a href="https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-data-and-control/"><small>上一篇</small>程式跑哪裡，值又去哪裡？</a><a href="/series/reverse-call-stack/"><small>下一篇</small>call 前後，堆疊多了什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 07 / 20 · 短讀</span></p><h1>都是 x86-64，為什麼第一個參數不在同一個暫存器？</h1><p class="summary">拿兩個整數參數的自寫 add 函式比較。</p><h2>摘要</h2>
+<p>看相似的組合語言時，讀者常把同一個暫存器當成永遠相同的角色。其實 CPU 提供暫存器和指令，函式介面如何把參數送出去，還要遵守平台的呼叫慣例。本文以三個整數參數的小函式為例，比較 Windows x64 與 System V AMD64 兩種常見介面。重點不是記住一長串暫存器名稱，而是建立一個讀圖順序：先標呼叫當下的參數，再看被呼叫端接收後如何搬運，最後才為反組譯圖加人類看得懂的註解。</p>
+<h2>研究問題：暫存器是硬體資源，還是欄位名稱？</h2>
+<p>假設試算表函式叫 score，第一個參數是基數，第二個是加權量，第三個是最後加上的小費。讀某一份反組譯時，看到函式一進去先用一個暫存器做加法。你能否光靠它的名稱判定這是基數？不行。需要先確定程式建置的目標平台、函式邊界是否正確，以及第一個操作有沒有在把值搬到另一個地方。暫存器本來就可能在一個函式中多次重用；其角色必須從觀察位置和程式規約一起推導。</p>
+<p>一般的 Windows x64 整數或指標參數位置依序是 RCX、RDX、R8、R9；System V AMD64 對常見的整數或指標則是 RDI、RSI、RDX、RCX、R8、R9。兩邊都能看到 RDX、RCX、R8 等名字，位置卻不同。本文只用普通整數，不把浮點、聚合型別與可變參數塞進一起背。它們有額外分類規則，看到浮點運算或結構體時應先重新核對簽章，不能套這張簡表。</p>
+<h2>操作步驟：做一個能辨認順序的算式</h2>
+<p>先用下面的函式。三個參數使用不同權重，讓掉換順序這件事可以被直接發現。若三個值都採相加，不管怎麼換順序都得到同一結果，例子便失去辨認介面的用途。使用較小的數值，以免整數溢位、截位或格式化搶走注意力。</p>
+<pre tabindex="0"><code>unsigned score(unsigned base, unsigned weight, unsigned extra)
+{
+    return base + 10 * weight + 100 * extra;
+}
+</code></pre><p>取基數二、權重三、小費四。寫下算式與預期答案四百三十二，再把三個數字逐個填進下圖。這是呼叫者用介面準備完畢、控制轉移前的圖；不是說回傳前仍維持這些值。被呼叫者可以立刻把值複製到工作暫存器，或先記到自己可用的儲存位置。讀圖時如果只找到中段的加法，應沿著每個運算元往前走，直到找到它是從哪個入口參數搬來的。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>參數位置       第一：base=2    第二：weight=3   第三：extra=4
+Windows x64     RCX             RDX               R8
+System V        RDI             RSI               RDX
+                     └──── 確認呼叫指令前一刻 ────┘
+</code></pre></figure>
+<p>實際看編譯輸出可以把 score 存在單獨的 C 檔。以不同平台本來就有的編譯器，只輸出組合語言檔，先不做跨檔案最佳化。ARM 裝置若沒有可用的 x86-64 交叉編譯目標，不必為了繼續閱讀改環境；紙上兩張介面圖已可做基本推論。若手邊有單一 Linux 的 Clang，而且此檔不引用平台標頭，可以直接分別輸出兩種目的地的組合語言，再確認輸出檔開頭和目標架構。這不會執行任何 Windows 程式。</p>
+<pre tabindex="0"><code>clang -target x86_64-pc-windows-msvc -O1 -S score.c -o score-win.s
+clang -target x86_64-unknown-linux-gnu -O1 -S score.c -o score-linux.s
+</code></pre><p>沿著指令圈出入口值到回傳值的順序。編譯器可能用定址運算、移位或幾次加法做乘十，不一定出現你以為必然會出現的乘法指令。遇到這種程式碼，先算二和三等小值確認代數等價，再回頭標註參數名稱。若一份輸出使用 Intel 語法、另一份使用 AT&amp;T 語法，來源與目的欄位的寫法也可能看來相反；核對語法後再做搬移筆記，不能張冠李戴。</p>
+<h2>加一個對照：同一個暫存器為何變成不同變數？</h2>
+<p>拿兩份輸出都出現的 RDX 練習，在 Windows 圖裡它起初攜帶的是第二個參數；在 System V 圖裡是第三個參數。故意不依平台區分，把 Windows 的表拿去解讀 System V 的入門圖，可能會認為三和四的位置對調。若前兩個輸入維持指定值，只交換第二與第三個數，預期從四百三十二變成三百四十二。這個算例具體指出對照表錯用會改變語意，而不只是讓亮燈的欄位名字不一樣。</p>
+<p>也可加第四個整數到公式，用與前三項都不同的權重。先手寫兩張參數表再讀機器輸出。這時在 Windows 它使用第四個位置，在 System V 則使用該介面自己的第四個位置；如果表格事先沒有寫明「本次只追整數」，以後加浮點參數時就很容易把結果推到不適用的情況。保持例子單純不是偷懶，而是讓你在更換一項規則時，知道哪個現象由哪個因素造成。</p>
+<h2>結果怎麼判讀</h2>
+<p>本篇預期重要的是參數在入口的位置，不要求兩份輸出長得一樣。若暫存器剛出現在函式開頭、卻沒有立刻參與算術，先辨認是否被搬往其他位置。若最前面已出現堆疊存取，也不要馬上把看見的值叫作堆疊傳入的參數；函式可能只是把既有暫存器值存起來使用。Windows 呼叫者預留的空間常讓入門者以為四個參數必然都複製到記憶體。這是兩回事：知道介面提供儲存位置，不等於知道值實際被寫進去。</p>
+<p>觀察函式內某暫存器在幾條指令後改變也不必驚訝。通用暫存器不是特定變數的專用抽屜；你記的是它在門口那一刻代表哪個參數。進門之後，只要你能把每一次最後寫入的指令找出來，就可以一路把值追到回傳。如果暫時無法找到來源，筆記寫「入口值待定」或「這裡可能已被覆蓋」就好，不要因為暫存器以前曾存基數，就替整個函式貼上同樣名字。</p>
+<p>實際工具的畫面通常會同時給位址、操作數與註解。抄下三欄「位置、觀察到的值轉移、目前對應的參數」，就能讓讀者重走你的推論。同一行若出現數字十，不表示它就是第二個參數；那也可能是固定權重。要把「常數十」與「傳入的權重值」分開，回頭找呼叫時可自由變動的是什麼。這一點對讀經過最佳化、看不到參數名稱的輸出尤其重要。</p>
+<p>回傳也有約定，但不該倒過來猜參數位置。此範例的整數回傳值可在對應的整數暫存器位置核對；把進門前的參數圖和離開時的回傳圖分開畫，避免僅憑呼叫後看到的值，倒推某個暫存器一直保持不變。若你能查看呼叫端，可以在呼叫前與呼叫後分別標註一次。前者用來驗證傳入的位置，後者用來檢查使用者如何取得結果。兩個時間點之間可能經過多次複製、運算與覆寫，不能用一張沒有時間標記的圖涵蓋全部。</p>
+<h2>參考文件</h2>
+<p><a href="https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention">Microsoft x64 Calling Convention</a> 說明 Windows 介面的暫存器分配和參數空間；<a href="https://gitlab.com/x86-psABIs/x86-64-ABI">System V x86-64 psABI</a> 可核對 System V 的參數分類與傳遞順序。若你後續想增加難度，可以只改一個參數為浮點型別，以二和三等可手算值核對兩份輸出，不要把本篇整數圖直接當浮點分配圖。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-data-and-control/"><small>上一篇</small>程式跑哪裡，值又去哪裡？</a><a href="/series/reverse-call-stack/"><small>下一篇</small>call 前後，堆疊多了什麼？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

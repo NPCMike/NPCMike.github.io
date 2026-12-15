@@ -4,9 +4,53 @@
 <meta property="og:title" content="PID 重複了，怎麼避免把兩個行程當成同一個？"><meta property="og:description" content="以合成事件示範 ProcessGuid 的價值，以及它補不了哪些空白。"><meta property="og:url" content="https://npcmike.com/series/process-guid-not-pid/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 07 / 20 · 深讀</span></p><h1>PID 重複了，怎麼避免把兩個行程當成同一個？</h1><p class="summary">以合成事件示範 ProcessGuid 的價值，以及它補不了哪些空白。</p><p>假想 10:03 的記事本和 10:30 的更新程式剛好都拿到 PID 4100。單看 PID，就可能把後面程式的事件接到前面的記事本。Sysmon 有 ProcessGuid 可協助關聯自己的事件。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>10:03  PID 4100  GUID-A → 記事本
-10:30  PID 4100  GUID-B → 更新程式</code></pre></figure><p>在同一組 Sysmon 紀錄中以主機和 ProcessGuid 關聯，並保留時間段。若另一來源只有 PID，就用該主機的建立時間和其他欄位交叉佐證；缺了就標不確定。</p><h2>一張表比一棵漂亮的行程樹更有用</h2><p>以下是假想紀錄。兩個同名 Worker 都在同一台測試機正常啟動，卻用了不同時間段。第一個連到文件服務，第二個稍晚查了更新網域。若把三列按照 PID 合起來，你會畫出一個同時做兩件事的程式，對證據來說卻不是同一個行程。</p><figure><figcaption>圖 2 · 文中示意</figcaption><pre tabindex="0"><code>ZIP-07 | 10:03 | 建立 | PID 4100 | GUID-A
-ZIP-07 | 10:04 | 連線 | PID 4100 | GUID-A
-ZIP-07 | 10:30 | 建立 | PID 4100 | GUID-B
-ZIP-07 | 10:31 | DNS  | PID 4100 | GUID-B
-代理   | 10:32 | 傳輸 | PID 不明 | GUID 不明</code></pre></figure><p>先把前四筆分成 A、B 兩組；第五筆不要硬塞，先獨立列為「待關聯」。外部代理服務只看網路流量時，即使時間剛好對得上，也不能替端點產生不存在的欄位。比較好的做法是核對該來源是否有連線對應的識別資訊，再把候選關聯及信心寫下來。</p><h2>怎麼驗證你的表沒有偷接線</h2><p>挑一筆時間隔得很遠、但 PID 剛好重複的合成事件加入測試清單。如果報表把它們湊成同一個行程，表示你的連接條件有問題。改善後把欄位名稱和資料來源留在交班文件，並記有哪些來源缺乏 ProcessGuid；讓接手者知道哪條線是真的，哪條還在待查。</p><h2>小練習</h2><p>先把表格中的最後一列拿掉，請同事只依剩餘資料寫一句結論，再把那列補回去。看看他的結論是改了，還是只是信心更高。復盤時，把差異標成「多一份佐證」「推翻原判斷」或「仍無法判斷」。如果你們對判斷有歧見，要求彼此各指出一筆能讓結論轉向的具體證據。練習的重點不是誰猜對，而是把什麼情況下應該改口說清楚。最好記下是哪個欄位、哪個時間窗、由誰負責取得，才不會把下一步寫成無期限的繼續觀察。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">Microsoft Learn</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/event-time-vs-arrival/"><small>上一篇</small>事件排錯順序：先分清發生時間和收到時間</a><a href="/series/process-tree-context/"><small>下一篇</small>行程樹不是血統證明，卻是很好的問題清單</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 07 / 20 · 深讀</span></p><h1>PID 重複了，怎麼避免把兩個行程當成同一個？</h1><p class="summary">以合成事件示範 ProcessGuid 的價值，以及它補不了哪些空白。</p><h2>摘要</h2>
+<p>系統的行程識別號 PID 在行程結束後可能重新分配。將一週的設備事件依 PID 群組，很容易把本來沒有關係的讀檔和上網併成一個可疑行程。本篇用人造事件比較「依 PID 合併」「依主機和行程識別合併」兩種方法。實作用 Python 標準函式庫重算分組，不須啟動 Windows 事件收集器。最後討論來源缺欄位時能做的次佳判讀，以及什麼時候應該把兩筆證據標為未能連結。</p>
+<h2>問題：某個程式，還是某次執行？</h2>
+<p>先分清楚執行檔、行程和遙測事件。磁碟上的程式可以啟動多次，每次都對應一個行程實例。有相同程式路徑的兩個啟動，不一定可以混算；反過來，檔案換名字也不是你判斷身分的唯一根據。PID 主要服務作業系統當下的行程管理。同一個數字在不同主機明顯可能同時存在，在同一主機的不同生命週期也可能出現。Sysmon 提供用於事件關聯的 Process GUID，能在收集到、且資料未被轉換遺失該欄的前提下，區分重用相同 PID 的行程。本文用短字串代替實際的 GUID 格式，以免閱讀被一長串識別值干擾。</p>
+<p>與進程有關的 Windows 事件也不一定每一種都來自同一個提供者。就算你在文字輸出看到 ProcessId，也不能保證各來源指的是同一個語意。有些指發起行為的行程，有些是寫入事件的提供者行程；要查事件的欄位對應，別把結構上「看起來有個數字」當成可連結的證據。一張看似漂亮的關聯圖，如果連結鍵錯了，會讓整份故事比沒有圖更難糾正。</p>
+<h2>方法：讓兩個合併策略互相比較</h2>
+<p>以下資料故意安排同一主機的兩個程式重用 PID，也安排另一台設備同時用相同數字。程式輸出是各鍵對應的事件種類。檔案與連線都是教學標籤，沒真的讀取或通訊。你可以先手抄，猜兩個版本應有幾組，再執行確認。</p>
+<pre tabindex="0"><code>from collections import defaultdict
+
+rows = [
+    (&quot;LAP-01&quot;, 5720, &quot;lab-a&quot;, &quot;09:00&quot;, &quot;start&quot;),
+    (&quot;LAP-01&quot;, 5720, &quot;lab-a&quot;, &quot;09:01&quot;, &quot;file&quot;),
+    (&quot;LAP-01&quot;, 5720, &quot;lab-a&quot;, &quot;09:03&quot;, &quot;exit&quot;),
+    (&quot;LAP-01&quot;, 5720, &quot;lab-b&quot;, &quot;09:10&quot;, &quot;start&quot;),
+    (&quot;LAP-01&quot;, 5720, &quot;lab-b&quot;, &quot;09:12&quot;, &quot;network&quot;),
+    (&quot;LAP-02&quot;, 5720, &quot;lab-c&quot;, &quot;09:02&quot;, &quot;start&quot;),
+]
+bad, better = defaultdict(list), defaultdict(list)
+for host, pid, proc, when, event in rows:
+    bad[pid].append((when, event))
+    better[(host, proc)].append((when, event))
+for table in (bad, better):
+    for k, events in table.items():
+        print(k, sorted(events))
+    print(&quot;GROUPS&quot;, len(table))
+</code></pre><figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>原始紀錄     LAP-01／lab-a → 檔案活動
+             LAP-01／lab-b → 網路活動
+             LAP-02／lab-c → 啟動
+
+只用 PID     5720 → 啟動、多筆活動、結束、網路
+加行程識別   三條線，不混寫不同執行個體
+</code></pre></figure>
+<p>讀結果時，先想像你只有錯誤版本。一個「結束後還在對外連」的行程看來相當有趣，很容易把值班者帶去找時鐘問題或驗證可疑行為。正確分組把那條異常故事拆掉了：模型其實把兩次執行與兩台設備混在一起。改成主機加 PID 仍不夠，因為 LAP-01 的第一次和第二次還是黏在一起。需要能指向那一次啟動的鍵，或者在沒有鍵時承認只是時間窗內的候選。</p>
+<h2>結果：缺少行程識別怎麼辦？</h2>
+<p>將第五列的短行程識別刪掉再跑。若你把空值當正常鍵，結果會形成所謂「沒有名字的群組」，之後來源裡一堆缺值的事件可能又被併成一筆故事。較好的作法是先將缺失列寫入待判區，不拿空值做確定的連結。必要時保存來源及裝置識別、事件前後時間、最近一筆可信進程啟動、可辨識的程序路徑或使用者工作階段，然後評估候選。缺少結束事件時，不能拿臆測的結束時間把另一筆事件剔除；收集器可能故障，也可能根本沒收錄該事件種類。</p>
+<p>事情若跨了設備重新啟動，應再核對資料的覆蓋範圍與啟動期，避免將跨期號碼延續當成同一工作。有時系統只提供每隔一段時間的行程快照。快照可以說明某個時間點看到誰，不能填補兩個採樣之間所有活動。若另有另一來源的穩定行程識別，就拆成兩步：先確認它如何指到一個啟動個體，再用可信欄位把兩套資料建立對照；不要只因為兩套產品碰巧都叫它識別號，就把值黏在一起。</p>
+<h2>檢查自己的匯入表，而不只檢查範例</h2>
+<p>摘出事件匯入工具中的三欄：主機識別、行程識別、時間。先統計沒有行程識別的列，但別用欄位空白率直接替調查立結論。網路設備的傳輸紀錄不一定帶程序，空白在那裡可能是設計；在你指定需要取得的端點啟動資料中，它卻可能顯示解析失敗。把缺值依來源拆開，逐類找一筆原始事件和同一筆匯出資料比較。若原始 XML 裡有值、匯出表沒有，就保留原事件識別給管道維護者，方便找到發生欄位損失的那一段。</p>
+<p>再做一步對照，注意空白和無法剖析要做不同標示。欄位是空白，可能代表該事件根本沒有這個概念；欄位有內容卻無法剖析，可能是格式版本變了，或資料來源不是你以為的系統。兩種錯誤皆不適合自動建立關聯，但修復的對象不同。若此刻急需判斷範圍，交代你能可靠分組的是哪一部分，而不是用最接近的欄位偷偷代替。就算少算幾列，也比讓另一班根據錯誤的關聯採取處置來得可控。</p>
+<p>也可以留意設備名稱重複或更名。若轉送來源有組織分配且不重複的資產識別，優先保留，使查詢可以區分短名稱相同的不同主機。如果你只知道使用者口頭提供的設備名稱，先做資產核對，不要一開始就跨所有區域合併。</p>
+<h2>交班單與驗收</h2>
+<p>你可以寫「依 LAP-01 的行程識別 lab-a，檔案活動和第一個啟動一致；後續網路活動歸屬 lab-b，與前者不同」。這句話沒有特意把其中一個寫成惡意，也沒有否定兩個行程可能透過別的機制有關。若要多往下推一層，必須找另一個能支持關聯的證據，例如經核對的直接管理作業紀錄。不要將一個欄位的相等誤認成因果連結，也不要因為拆成兩群就斷言兩群完全獨立。</p>
+<p>給初學者的驗收方式是做三次測試：原資料比較一群與三群、移除第五列識別後不能把它自動排進任一已知群組、將 LAP-02 的時間放到和 LAP-01 一樣仍維持兩台設備。這三次測試刻意把風險從「理解正確的程式輸出」擴展到「會不會看出半缺資料」。長期投資應放在保留原始欄位，而不是之後再拿文字搜尋補。若匯出層刪掉 ProcessGuid，就算原來設備有收集，也救不回已輸出的那批摘要；維護者應先修管道，再重新取數。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">Microsoft Learn：Sysmon 官方說明</a></li>
+<li><a href="https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/sysmon-events">Microsoft Learn：Sysmon 事件格式</a></li>
+<li><a href="https://learn.microsoft.com/en-us/windows/win32/procthread/process-handles-and-identifiers">Microsoft Learn：Process Handles and Identifiers</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/event-time-vs-arrival/"><small>上一篇</small>事件排錯順序：先分清發生時間和收到時間</a><a href="/series/process-tree-context/"><small>下一篇</small>行程樹不是血統證明，卻是很好的問題清單</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

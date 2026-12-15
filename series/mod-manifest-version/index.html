@@ -4,5 +4,57 @@
 <meta property="og:title" content="Mod 的 1.5 不等於遊戲支援 1.5"><meta property="og:description" content="用兩組版本回答「跑哪版、壞了找誰」。"><meta property="og:url" content="https://npcmike.com/series/mod-manifest-version/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 16 / 20 · 短讀</span></p><h1>Mod 的 1.5 不等於遊戲支援 1.5</h1><p class="summary">用兩組版本回答「跑哪版、壞了找誰」。</p><p>在清單寫清楚 modVersion 與適用的遊戲或接口版本。Mod 本身升版可能只是修正圖片；遊戲接口升版卻可能刪掉原先的事件。兩個數字分開，支援範圍才不會被錯讀。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>Mod 1.5（需要 API 2.x）＋遊戲 API 3.0
-  ↓ 不載入＋相容性提示</code></pre></figure><p>若接口是 3.0，而 Mod 宣告只相容 2.x，預設拒載並說明需要更新。進階使用者也應有清楚的風險提示；不要在他背後強行套上已知不相容的資料。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-import-preview/"><small>上一篇</small>匯入素材前先給預覽，比復原還便宜</a><a href="/series/mod-performance/"><small>下一篇</small>10 個 Mod 都覺得自己只跑一點點</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 16 / 20 · 短讀</span></p><h1>Mod 的 1.5 不等於遊戲支援 1.5</h1><p class="summary">用兩組版本回答「跑哪版、壞了找誰」。</p><h2>摘要</h2>
+<p>自製遊戲支援外部資料模組後，最常見的回報不是不能下載，而是裝進去才發現版本不對。模組已經發到 1.5，遊戲也顯示 1.5，兩個數字乍看很像，卻無法保證它們能對話。這篇把模組包版本、遊戲版本和模組接口版本分開，為一個自製農場的作物資料建立清單和驗收案例。</p>
+<h2>問題：兩個相同的數字，是同一份契約嗎？</h2>
+<p>遊戲更新可能只處理角色動畫，也可能改了模組能呼叫的接口。前者不一定影響模組，後者則可能使舊模組讀不到資料。相對地，模組作者從 1.4 發到 1.5，有可能只是改一張圖。若兩邊都用自己的時程發布，兩個版本號就沒有義務同步。使用者需要知道的不是「我現在用了多少」，而是「這個包依賴的是哪個接口、這個遊戲實際提供的是哪個接口」。</p>
+<p>遊戲裡的存檔也有版本問題，但這個例子把它放在另一份資料契約中。安裝一個沒有支援的模組就讀不到作物，不代表主遊戲也應宣告存檔已毀。比較好的流程是在啟動存檔前先篩掉不支援的模組，並列明理由。這樣玩家可選擇關掉該包，至少進入安全的主畫面，而不是啟動時連錯誤資訊都看不到。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>mod_version  1.5.0     這份模組包是哪一版
+game_version 1.9.3     這份遊戲是哪一版
+mod_api      2.3.0     遊戲提供什麼接口契約
+</code></pre></figure>
+<h2>設計資料：聲明你實際測過或依賴的接口</h2>
+<p>在玩具作品中，遊戲接口二版讓作物可以指定發芽之後的天數；三版則會換另一個欄位結構。模組說「可接受 2.3.0 到 3.0.0 以前」，表示至少需要二版某次新增的行為，不能憑數字去接受所有一版以上的遊戲。這個範圍還需要產品的版本承諾支持：如果遊戲作者從不保證二版的每個小更新相容，模組作者就不應單靠主要版本的第一個數字認定能用。介面文件應讓人能找到何時新增所依賴的欄位。</p>
+<p>以下用 Python 示範最小的範圍檢查。為了清楚起見，這個玩具格式只接受三個數字欄位，不處理預覽版後綴；正式實作若採用完整版本規範，應讓成熟的程式庫解讀，而非自己用字典序比較完整字串。比如以字串比較時，數字二點十反而可能排在二點三之前，因為第三個字元是一而不是三，但遊戲版本希望比較的是每一段的數值。</p>
+<pre tabindex="0"><code>import re
+
+def triple(value):
+    pattern = r&quot;(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)&quot;
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
+        raise ValueError(&quot;expected three version numbers&quot;)
+    return tuple(int(piece) for piece in value.split(&quot;.&quot;))
+
+def supported(manifest, game_api):
+    low, high, actual = (
+        triple(manifest[&quot;api_min&quot;]),
+        triple(manifest[&quot;api_before&quot;]),
+        triple(game_api),
+    )
+    if low &gt;= high:
+        raise ValueError(&quot;inverted or empty API range&quot;)
+    return low &lt;= actual &lt; high
+
+manifest = {&quot;id&quot;: &quot;crops&quot;, &quot;mod_version&quot;: &quot;1.5.0&quot;,
+            &quot;api_min&quot;: &quot;2.3.0&quot;, &quot;api_before&quot;: &quot;3.0.0&quot;}
+assert not supported(manifest, &quot;2.2.9&quot;)
+assert supported(manifest, &quot;2.3.0&quot;)
+assert supported(manifest, &quot;2.10.0&quot;)
+assert not supported(manifest, &quot;3.0.0&quot;)
+print(&quot;API boundary checks passed&quot;)
+</code></pre><p>執行前先寫出四個輸入應該得到什麼。官方模組接口若站在二點三，最低值應剛好包含；到了三點零，應被排除。二點十比二點三晚，數字組合比較能得到合適結果。再把候選資料換成兩個版本上下顛倒、含預覽後綴或空字串，它們應被清楚拒絕，不應一概假裝成可用的版本。檢查範圍的函式不必知道模組發行版號；後者保留在錯誤畫面給玩家及開發者查自己到底裝了哪一版。</p>
+<h2>實作步驟補充：將判斷接到開始畫面</h2>
+<p>先在測試遊戲建立全新存檔，但不打算開啟任何模組。從遊戲自己的接口讀印實際提供的版本，顯示在工作坊設定的底部；這個值由執行中的遊戲提供，不能靠檔名猜。再對同一版的遊戲放入兩個不同測試包，一個宣告可以用二點三以後，另一個故意要求三版。啟動到主畫面時，應只讓符合二版接口的包進入候選載入清單，畫面的其餘功能仍可工作。接著用一份完全正常的測試作物資料開始遊戲，核對介面看起來啟用的模組真的有參與工作。</p>
+<p>一定要再測使用者更新遊戲後的第一次啟動。假如從二版升到三版，昨天打開的模組可能不能再載入；若設定檔仍記著它曾經啟用，畫面可以標成「之前啟用，這次停用」，同時保留偏好而不冒險載入。這與玩家主動取消勾選不是同一件事。寫測試時看到沒有載入先確認它停在哪個原因，不應順手將設定偽裝成玩家不想用。當作物包後來發布正式三版支援，玩家便可在有說明的地方重新啟用，而不是還要知道在深處搜尋哪個布林值。</p>
+<p>測試結果也應附上清單檔原樣與遊戲實際版本，方便讓隊友在同一對組合上觀察。若團隊已經開始打包多平台，別拿同一格勾選代表所有平台，同一個 API 可能在不同載入方式下有不同資源路徑。紀錄可把平台、包版本、API、通過的玩法各列一格。先寫出你手上的兩個代表性平台，不必猜從來沒有測過的平臺都會跑；回報者若來自另一種環境，也知道要補哪些事實。</p>
+<h2>判讀：咬住實際依賴，不要無限放寬寫法</h2>
+<p>假如遊戲突然多了一個二點十一版，版本判斷會依宣告放行。這只說明數字落在清單範圍，並不能證明新版本在實際場景完全不出錯。應挑一個最依賴舊欄位的玩法跑一次，例如種下作物、等第一天、讀出預期發芽天數。若測試只打開選單沒有用到模組，表示只能確認遊戲能啟動。記錄要分出「範圍檢查通過」與「玩法驗收通過」。兩者要分成不同的標示，讓其他人根據自己的風險採用。</p>
+<p>一個模組還可能需要其他模組。它需要的若是隔壁套件的結構與資料，而不是遊戲提供的接口，就在依賴清單另寫一列。不要為了使 A 等 B 先讀，把兩者的遊戲接口最小版號寫成不同值；那只會過濾掉使用者，排序問題仍在。當測試時多裝一份模組造成回歸，需要知道是哪個依賴缺少、哪一個包不支援目前接口，還是兩個都能讀但供應的內容衝突。三種行為拆成不同訊息，實際反映你要解的是什麼事。</p>
+<p>實作一個給玩家看的錯誤畫面也有技術價值。不要只顯示「不相容」，可以寫「作物包 1.5.0 需要介面 2.3.0 到 3.0.0 之前；遊戲目前提供 2.2.9」。這樣玩家能查應更新主遊戲或換回舊包；開發者收到截圖也知道對照的是接口版本，無須先詢問三個不同版號。若作者提供不同平台版本，把平台和資料格式另外列出，避免明明數字一樣，卻因安裝到錯誤平台而把問題錯歸到版本。</p>
+<h2>結論</h2>
+<p>版本號是給人和工具對照契約的標記，不是數字碰巧相同就能一起用。分開模組版本、遊戲版本和接口版本，定明支援邊界，針對正在依賴的玩法留下樣本。每次升級先看清楚正在改哪一條契約，玩家也比較有機會在遊戲打開之前就知道該怎麼處理。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://semver.org/">Semantic Versioning 2.0.0</a></li>
+<li><a href="https://docs.python.org/3/library/stdtypes.html#comparisons">Python 文件：序列型態比較</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-import-preview/"><small>上一篇</small>匯入素材前先給預覽，比復原還便宜</a><a href="/series/mod-performance/"><small>下一篇</small>10 個 Mod 都覺得自己只跑一點點</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

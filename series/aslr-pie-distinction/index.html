@@ -4,6 +4,45 @@
 <meta property="og:title" content="ASLR 和 PIE 是同一件事嗎？"><meta property="og:description" content="一個是執行環境的位址隨機化作法，一個是可執行檔的建置形式。"><meta property="og:url" content="https://npcmike.com/series/aslr-pie-distinction/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 16 / 20 · 深讀</span></p><h1>ASLR 和 PIE 是同一件事嗎？</h1><p class="summary">一個是執行環境的位址隨機化作法，一個是可執行檔的建置形式。</p><p>在支援 ASLR 的 Linux 上，對同一個以 PIE 建置的自有工具，兩次正常執行的主程式基底可能不同。這不是函式的程式內容變了；在相同產物內，用模組加相對位址描述位置會更清楚。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>連結產物允許重定位 → 載入器選擇位置 → 執行時映射</code></pre></figure><p>檢查發版時，確認產物形式與部署環境兩邊都符合預期。別把不同模組的位址差異混成同一個基底，也別把 ASLR 當成記憶體安全修補。</p><h2>用一張表記錄觀察</h2><p>想像你維護一個小型日誌檢視工具。同一個發版檔在兩次正常啟動中，主程式載入位址可能不同。先核對執行檔識別碼真的相同，再用除錯器讀取該模組基底和同一個已知符號的執行期位置。不要比對不同版本的函式絕對位址；也不要把共享程式庫的位址當成主程式的位址。這個練習要證明的是：在同一份產物裡，模組相對位置比較能描述你看的那一段，而不是要從有限次啟動推算環境用了多少隨機性。</p><figure><figcaption>圖 2 · 文中示意</figcaption><pre tabindex="0"><code>建置產物 A，第一次：主程式基底 X + 函式相對位置 K
-建置產物 A，第二次：主程式基底 Y + 函式相對位置 K
-不同建置產物 B：先重新核對符號和相對位置</code></pre></figure><p>**練習：**模擬同事回報「上次位址跟這次不一樣」。寫下你會先索取的三項資料：建置識別碼、模組名稱、模組相對位址。如果分析的是核心傾印，也一起對照傾印的模組清單。</p><p>延伸閱讀：<a href="https://gcc.gnu.org/onlinedocs/gcc/Link-Options.html">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/dep-nx-execute/"><small>上一篇</small>DEP／NX 在保護什麼？跟唯讀有什麼差別？</a><a href="/series/relro-dynamic-loader/"><small>下一篇</small>RELRO 讓哪一段在載入後變唯讀？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 16 / 20 · 深讀</span></p><h1>ASLR 和 PIE 是同一件事嗎？</h1><p class="summary">一個是執行環境的位址隨機化作法，一個是可執行檔的建置形式。</p><h2>摘要</h2>
+<p>審查可執行檔時，有人寫「這是 PIE，所以系統已開啟 ASLR」，也有人看到地址換了就推斷「主程式一定用 PIE 建置」。這兩句把成品能力與執行政策連成了不必要的等號。位置無關的主程式讓載入時可以使用不同位置，而地址空間配置隨機化描述作業系統實際安排某些區域的位置。本文只用自己建置的正常程式，整理成品證據和數次本機運行的地址觀察。不更改主機政策，也不以位址資料去處理其他行程的問題。</p>
+<h2>研究問題</h2>
+<p>一份查核紀錄裡，什麼證據可以支持「主可執行檔是位置無關形式」，什麼證據能說明「本機多次運行的位置不同」？我們分別使用工具讀 ELF 標頭，再執行數次只輸出自家靜態資料地址的程式。測試不用刻意關閉防護，因為目的不是複製另一種設定下的行為，而是能把現有工件的建置特性和本次環境的狀態分開。多次執行才有比較資料，一次快照不足以說任何地方會移動。</p>
+<h2>原理：成品可移動與當次怎麼載入</h2>
+<p>位置無關的主程式代表成品允許被裝到不同起點，而程式引用自身的資料與函式時，透過支援這個設計的編譯與連結方式工作。這是建置層面的能力。ASLR 則由載入環境和系統政策控制，在可適用的位置進行變動。它不止可能影響主模組，還可能涉及共享模組、堆疊等區域，具體依平台與設定而異。如果把這兩件事合起來，只看一個欄位就下結論，會漏掉最重要的一種狀況：工件有能力搬家，然而觀察的那次執行未必看出位置改變。</p>
+<p>另一個好用思路是分開絕對座標和模組內座標。用郵件地址打比方：門牌號碼是絕對座標，和大門相比第幾間是相對座標。同一個模組的同一份版本，搬到新起點時，整棟樓的門牌改變，房間之間的位置通常仍保留。對故障重查而言，需要兩種資訊：事情發生時的模組載入座標，以及你目前拿到的二進位檔身分。如果只有絕對數字，用不同次啟動重新貼上可能會定位成別的模組。保留相對位置不是為了處理隨機化的攻擊技術，而是為了讓同一發行物的缺陷報告可以辨認。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>編譯與連結 → 成品支援依載入位置運作
+載入與政策 → 這一次的各區域落點
+除錯報告  → 模組身分 + 當次模組座標 + 相對位置
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>使用 Linux 上的 GCC 或支援相同命令列旗標的工具鏈。範例只列印同一個程式內兩個具名的靜態變數所用的指標；不對第三方服務查詢任何資料，也不要把輸出部署到產品日誌。把內容存成 positions.c。第一條指令會明確指定編譯和連結的 PIE 方式，接著用 readelf 檢查成品屬性。兩種證據應一起保存：建置日誌能顯示意圖，成品能顯示這個檔案最後實際是什麼。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+
+static int totals[2] = {3, 9};
+
+int main(void) {
+    printf(&quot;first=%p second=%p, delta=%zu\n&quot;,
+           (void *)&amp;totals[0], (void *)&amp;totals[1], sizeof totals[0]);
+    return 0;
+}
+</code></pre><pre tabindex="0"><code>cc -O0 -g -fPIE -pie positions.c -o positions
+readelf -h positions
+readelf -d positions
+./positions
+./positions
+./positions
+</code></pre><p>在執行檔標頭中，位置無關成品常顯示 DYN 形式。DYN 本身不足以區分每一份工件的用途，例如共享函式庫也屬這一類；因此應再核對是否是本次正常可啟動的主程式，以及連結器是否留有可辨認的 PIE 訊息。工具版本改變時，顯示樣式可能不同，保留的是可對照的資訊而不是逐字複製螢幕標題。若只得到一份輸出，至少能記保護選項與檔案型態，卻不應繼續宣稱已測過地址是否改變。</p>
+<p>執行的結果把兩個指標各抄在獨立欄位。delta 顯示陣列中一個元素佔幾位元組，它不是將兩個十六進位值交給程式硬猜的距離。由於是陣列相鄰元素，兩個位置差應符合元素大小。即使每一次起點不同，這種相對關係也不應任意改變。如果有一種環境多次地址完全相同，不要為了做出漂亮的圖就開始更改全機政策；記下實際結果、啟動方式與它只觀察了三次，必要時由系統管理者核對該環境的原有設定。這裡的實驗著眼於如何判讀，不以任一組結果作為接受條件。</p>
+<h2>結果怎麼判讀</h2>
+<p>若你觀察到三次起點不同、陣列兩元素相距相同，這支持兩個不同的陳述：這份建置的局部排列並沒有因載入座標改變而亂掉，以及本機這三次啟動確實在不同位置安排這批資料。不能再往下推論作業系統對所有其他程序或記憶體區域都採用了相同政策；也不能用這三筆樣本就估算安全強度。若兩次碰巧一樣，再看第三次和其他正常啟動結果，並將「已觀察到的地址數」如實填上；保持區別，不需要從有限幾筆穩定數值推出沒開啟某項防護。</p>
+<p>做一個文書上的額外驗證：把這三行發給同事，請他只看結果回答「是否以 PIE 連結」。如果他只能推測成品通常這樣配置，就補給他建置日誌與 readelf 的內容，再請他分開下結論。反過來只把標頭給他，他可以對工件做判讀，卻沒辦法直接看到本機三次啟動的位置。這個交接練習反映事故調查的常態：別人獲得的資料不一定跟你一樣，因此把推論用到的出處保留下來，比寫一個籠統的「地址保護已開啟」更有用。</p>
+<h2>實務補充</h2>
+<p>若要在持續整合做檢查，可以將編譯策略與成品的屬性核對加入固定流程；執行政策的驗證則交由能說明測試環境的人定期確認。不要把開發機三次手動執行的輸出存成唯一規範。故障報告中應最小化個別機器資料，只保存分析所需的模組名稱、工件身分和相關相對座標；生產環境不需為了這個練習長期打印所有原始指標。團隊能說清楚每份紀錄回答哪種問題，就是這篇的驗收點。</p>
+<p>另外，若測試是由服務管理工具啟動，而非直接在終端執行，請把啟動入口寫進觀察表。環境差異可能影響所能核對的狀態，尚未觀察到的入口不算在驗收範圍內。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://gcc.gnu.org/onlinedocs/gcc/Link-Options.html">GCC：連結選項與 PIE</a></li>
+<li><a href="https://docs.kernel.org/admin-guide/sysctl/kernel.html#randomize-va-space">Linux Kernel：randomize_va_space</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/dep-nx-execute/"><small>上一篇</small>DEP／NX 在保護什麼？跟唯讀有什麼差別？</a><a href="/series/relro-dynamic-loader/"><small>下一篇</small>RELRO 讓哪一段在載入後變唯讀？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

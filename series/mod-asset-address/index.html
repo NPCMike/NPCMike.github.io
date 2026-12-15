@@ -4,7 +4,54 @@
 <meta property="og:title" content="目錄搬家之後，角色貼圖為什麼全白？"><meta property="og:description" content="把玩家看見的名字與資產在程式裡的識別碼分開。"><meta property="og:url" content="https://npcmike.com/series/mod-asset-address/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 03 / 20 · 短讀</span></p><h1>目錄搬家之後，角色貼圖為什麼全白？</h1><p class="summary">把玩家看見的名字與資產在程式裡的識別碼分開。</p><p>在自己做的單機遊戲裡，若每個場景都直接編寫 res/actors/hero.png，搬一個目錄就要查十幾個地方。設一層「邏輯 ID → 資源位置」，場景只認得 actor.hero.idle。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>角色／背包
-  ↓ actor.hero.idle
-  ↓ 資源清單
-  ↓ 貼圖或占位圖</code></pre></figure><p>如果 ID 缺失，畫一張紫色占位圖並記錄所需的 ID。驗收方法是把測試貼圖搬進另一個目錄，只改資源清單；角色與背包預覽都還要能顯示。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-json-data/"><small>上一篇</small>換一把劍，為什麼不該重編整個遊戲？</a><a href="/series/mod-load-order/"><small>下一篇</small>兩個 Mod 都改同一件裝備，誰說了算？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 03 / 20 · 短讀</span></p><h1>目錄搬家之後，角色貼圖為什麼全白？</h1><p class="summary">把玩家看見的名字與資產在程式裡的識別碼分開。</p><h2>摘要</h2>
+<p>有一張圖確實躺在硬碟上，也不代表載入器找得到它。本文用自製單機展示程式《北港郵局》的角色小像建立一個最小案例：執行檔所在的專案、使用者目前的工作目錄、模組資產共同出現在同一台機器。用四個測試分開驗證尋址、檔案、格式和呈現，最後整理成一套能留下證據的調查順序。</p>
+<h2>問題：白色方塊是結果，不是原因</h2>
+<p>把角色圖移到 <code>art/portraits</code> 之後，工作站可以跑，打包給同伴就整片白。最早的念頭可能是圖壞了，於是把 PNG 重存三次。重存之前，更省時間的是問：畫面讀到了白圖，還是引擎用了找不到圖時的預設色？這兩件事視覺一樣，下一步完全不同。若讀到檔才發現資料不是預計格式，要看匯入器；若連檔都沒打開，就先處理命名和路徑。第一個驗收畫面也可以先用醒目的洋紅格子作替代資產，好讓「故意畫成白色」和「載入失敗」不再長得一樣。</p>
+<p>打包工具有時只帶它知道的依賴。直接在專案目錄雙擊程式，可能看得到還未進包的檔案；一到另一個資料夾，就真的沒有。反過來，圖片明明有隨包發行，載入器卻去目前工作目錄找，兩者又會出現同一種錯誤。看見 <code>FileNotFound</code> 並不會自動告訴你打包器有沒有收檔。要把「程式要找哪裡」和「發行包真的有什麼」各自寫入診斷資料。</p>
+<h2>背景：讓角色資料不要記硬碟的家</h2>
+<p>角色資料只記資產識別碼，例如 <code>portrait.postmaster</code>。索引檔把這個名稱翻成包內路徑；模組整個移動，路徑一樣從模組根目錄出發。這個分層擋下兩種常見連鎖改動：圖檔換到新資料夾，只需要改索引；玩家在系統上把整個遊戲安裝到另一個磁碟，不需要到存檔改自己的遊戲進度。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>角色資料 → portrait.postmaster
+索引     → art/portraits/postmaster.png
+執行器   → mod_root / art / portraits / postmaster.png
+失敗     → 保留資產鍵、預期位置、階段，顯示替代圖
+</code></pre></figure>
+<p>索引的名稱最好從專案一開始就用固定規則。比如一律小寫，檔名不依賴肉眼分辨 <code>Mail.png</code> 與 <code>mail.png</code>。有些檔案系統把大小寫當成相同，有些會將它們當成兩份檔案；開發機能讀不等於所有部署系統也能讀。若手邊只有一台電腦，仍可先比對發布目錄相對路徑字串與索引是否逐個字元一致。</p>
+<h2>實作：先看載入器是在哪一關停下來</h2>
+<p>下面是用 Python 表達的示意載入器。支援的唯一素材是自己畫的測試 PNG，放進專案後再用它驗證尋址。檢查簽名字節是為了排除明顯不相符的資料，並不等於完整解碼；正式專案仍交給更新中的圖片解碼器。</p>
+<pre tabindex="0"><code>from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+INDEX = {&quot;portrait.postmaster&quot;: &quot;art/portraits/postmaster.png&quot;}
+PNG = bytes.fromhex(&quot;89504e470d0a1a0a&quot;)
+
+def find_portrait(name):
+    if name not in INDEX:
+        return &quot;unknown-id&quot;, None
+    path = ROOT / INDEX[name]
+    if not path.is_file():
+        return &quot;missing-file&quot;, path
+    with path.open(&quot;rb&quot;) as f:
+        if f.read(8) != PNG:
+            return &quot;unexpected-format&quot;, path
+    return &quot;found-candidate&quot;, path
+
+if __name__ == &quot;__main__&quot;:
+    print(find_portrait(&quot;portrait.postmaster&quot;))
+</code></pre><p>先從專案根目錄執行，確認程式印出它實際查找的絕對路徑。有測試 PNG 時，預期得到 <code>found-candidate</code>；沒有放圖時，預期明確說是 <code>missing-file</code>。第二次切到上一層目錄，再用同一支程式的路徑啟動，兩次的位置應一致。第三次把圖換成普通文字檔，只把副檔名改成 <code>.png</code>，應該進到格式錯誤。第四次在互動式 Python 呼叫一個索引沒有的名稱，錯誤應是 <code>unknown-id</code>，而不是嘗試尋找某個猜出來的檔名。</p>
+<p>接下來再用遊戲引擎做一次真正解碼。建一個測試場景，把圖貼到固定大小的正方形上，用同一份素材和同一個縮放比例對照。若已經能解碼但畫面不對，檢查 UV、透明度與著色器，不要再回去改尋址。對透明 PNG 而言，整張圖充滿透明像素也可能看成背景；用棋盤底能立刻分辨是有圖但看不見，還是貼圖根本沒掛上。</p>
+<h2>判讀：打包時要再做一次測試</h2>
+<p>發行包應在一個沒有專案原始資料的新目錄開啟，從該目錄列出檔案和遊戲記錄。若開發環境成功而發行包的 <code>missing-file</code> 出錯，先比對部署清單與索引，再回頭看匯出設定。若兩份安裝包都找得到同名候選，再讀該檔雜湊，判斷是否真的帶的是同一份，不要只看圖檔大小。若有版本差異，可將模組版號和素材雜湊綁在發行說明裡，請回報者把兩項貼來，便能區分過期包和程式錯誤。</p>
+<p>現代引擎往往還多一層資源匯入。原始 PNG 出現在資料夾，不代表引擎的發行包裡仍然以原名保存它；匯入出來的資源可能用引擎的內部格式與索引。使用 Godot 時，先區分引擎知道的資源路徑與你直接在硬碟讀取的檔案。這篇的小程式只是把不同故障階段拆開，不是要求專案跳過引擎既有的匯入流程。某種外部模組若要讓使用者帶自己的圖片，則應在官方模組接口裡明定哪些格式會被接受、有哪些錯誤提示。</p>
+<p>最後一份現場筆記應該用人讀得懂的句子：載入哪個角色、文件裡是哪一個資產鍵、哪一份版本的發行包、目前停在哪一步。別把完整本機路徑貼在公開錯誤回報，尤其不要帶 Windows 家目錄裡的使用者名稱；公開資料列包內相對路徑和雜湊就足夠。改成這種格式後，團隊即使沒有同一個安裝環境，也能比較兩個人的發行包，而不用因為路徑前半段不同就誤判為版本不同。</p>
+<p>若索引不只由一個模組提供，還要在輸出裡標明這次選的是哪個模組的索引項目。兩份同名角色圖都在、也都讀得開，玩家卻看到另一張臉，這時再測格式沒有幫助。以模組根目錄、資產鍵和解析後的相對路徑為一組，才能確切知道「找到的圖」和「我打算選的圖」是不是同一份。</p>
+<h2>結論</h2>
+<p>「畫面白了」是症狀。最先問的是資產鍵有沒有命中索引，再確認實際查找的位置，最後才檢查格式、正式匯入和畫面呈現。把這幾關各自留下一則清楚的訊息，往後多一百張貼圖時，也不必一張張靠猜來修。</p>
+<p>另外值得替未來留一份小型驗收包。它不需帶整套遊戲，只要有一張會正確顯示的自製圖、一份故意用錯副檔名的文字和一份刻意拼錯的索引。每次調整打包流程，拿三份素材跑一次，成功示範和失敗案例要同時看見。若原本的提示從「找不到檔」變成「資產鍵未知」，至少知道你換了哪一關，而不是拿兩張一樣白的截圖互相猜測。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://www.w3.org/TR/png/">W3C：PNG 圖片格式規格</a></li>
+<li><a href="https://docs.python.org/3/library/pathlib.html">Python 文件：pathlib</a></li>
+<li><a href="https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/import_process.html">Godot 文件：匯入資產</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/mod-json-data/"><small>上一篇</small>換一把劍，為什麼不該重編整個遊戲？</a><a href="/series/mod-load-order/"><small>下一篇</small>兩個 Mod 都改同一件裝備，誰說了算？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

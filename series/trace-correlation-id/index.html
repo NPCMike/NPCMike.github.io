@@ -4,5 +4,50 @@
 <meta property="og:title" content="查匯出壞在哪，先替一次操作編號"><meta property="og:description" content="同時有兩次匯入時，時間順序很容易騙過你。"><meta property="og:url" content="https://npcmike.com/series/trace-correlation-id/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 10 / 20 · 短讀</span></p><h1>查匯出壞在哪，先替一次操作編號</h1><p class="summary">同時有兩次匯入時，時間順序很容易騙過你。</p><p>兩個同事一起拖檔案，日誌出現四條訊息：開始、開始、完成、失敗。你不能按順序把第一個開始和第一個完成配對。</p><p>在入口為每次操作產生一個無個資的編號，傳給工作佇列與後端任務。日誌至少寫操作編號、階段、結果。關聯 ID 不該直接使用電郵、主機名或密鑰。最後用兩個同時啟動的合成操作驗證。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>A：開始 → 排隊 → 完成
-B：開始 → 排隊 → 失敗</code></pre></figure><p>保留足以找出問題的欄位就好；不必為了對時把原始檔內容一起記錄。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/synthetic-golden-file/"><small>上一篇</small>做一份以後不怕改壞的黃金樣本</a><a href="/series/two-layer-repro/"><small>下一篇</small>問題重現要寫兩層：怎麼做、怎麼知道有問題</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 10 / 20 · 短讀</span></p><h1>查匯出壞在哪，先替一次操作編號</h1><p class="summary">同時有兩次匯入時，時間順序很容易騙過你。</p><h2>摘要</h2>
+<p>兩個人幾乎同時在網站按下「匯出」。畫面先收到受理通知，背景工作再產生檔案。最後其中一人下載成功，另一人一直等不到。管理者打開兩處日誌，只看到三則「開始」、一則「找不到輸入」和幾則「已完成」，不敢說是哪一筆失敗。這篇以兩組人工事件把這種交錯做出來：第一次只拿時間對，第二次替每次操作使用同一個識別碼。最後再把重試也加進來，看一個編號能解決什麼，還有哪些資訊需要另外記。</p>
+<h2>問題：相鄰兩行未必是同一件事</h2>
+<p>前台受理時間與背景開始時間，可以相差一點，也可以差很久。先送的工作並不一定先做完，比如第一份報表要讀一整月，第二份只讀一天。日誌也可能來自不同來源：頁面有自己的時間，背景工作寫完又要等收集器才出現。若拿「最接近的兩行」當作從屬關係，那麼作業一慢或兩個請求靠得很近，就容易連錯。我們需要一個不從出現時間猜測歸屬的欄位。</p>
+<p>這裡把一次使用者意圖比作一張寄件單。收件、分揀、出車都可以發生在不同時刻，但同一張單的編號不該因為到了下一個人手上就變掉。服務內也一樣：如果前台受理建立了操作編號，排隊時要跟著任務內容轉交，背景工作讀到後要將它附回每一條相關事件。共同欄位一旦中途掉了，事後就很難只靠時間準確接回去。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>按下匯出 ──受理──&gt; 佇列 ──送出──&gt; 背景執行 ──&gt; 完成或錯誤
+         op=A            op=A              op=A
+按下匯出 ──受理──&gt; 佇列 ──送出──&gt; 背景執行 ──&gt; 完成或錯誤
+         op=B            op=B              op=B
+</code></pre></figure>
+<h2>作法：用五筆事件把歸屬的錯誤做出來</h2>
+<p>使用 Python 3 把下方程式存成 <code>events.py</code> 再執行 <code>python events.py</code>。時間用從任意起點算起的整數毫秒，沒有跨時區問題。為了看得出差異，我把甲的工作設計成先提交卻晚完成，乙先在背景開始，接著失敗。先在紙上把識別碼那欄遮住，只看開始、完成及錯誤時間：如果按照「先受理先配第一筆結果」的直覺畫線，就會把失敗分給甲。接著才把識別碼打開，用程式分組確認。</p>
+<pre tabindex="0"><code>from collections import defaultdict
+
+events = [
+    (100, &quot;A&quot;, &quot;ui&quot;, &quot;accepted&quot;),
+    (103, &quot;B&quot;, &quot;ui&quot;, &quot;accepted&quot;),
+    (120, &quot;B&quot;, &quot;worker&quot;, &quot;started&quot;),
+    (131, &quot;B&quot;, &quot;worker&quot;, &quot;missing template&quot;),
+    (175, &quot;A&quot;, &quot;worker&quot;, &quot;export complete&quot;),
+]
+
+by_operation = defaultdict(list)
+for ms, op, origin, event in events:
+    by_operation[op].append((ms, origin, event))
+
+for op, entries in by_operation.items():
+    print(op)
+    for ms, origin, event in sorted(entries):
+        print(f&quot;  {ms} {origin}: {event}&quot;)
+</code></pre><h2>結果：用編號找出下一步要查哪裡</h2>
+<p>分組後，甲有一筆受理和一筆完成，乙有受理、背景開始和找不到範本。這個結果支持一個很具體的下一步：查乙被派到背景工作時帶了哪個範本名稱，而不是先重跑甲。另一方面，這五筆資料缺少甲的背景開始。不能因為知道甲完成了，就在別人的報告裡編一個開始時間。先寫「缺背景開始事件」，待取得這一筆，再評估甲從排隊到開始等了多久。這個習慣能避免日誌分組成功後產生一種假象，好像工作經過的每個環節都已經有答案。</p>
+<p>再做一個很小的對照：把乙的錯誤移到甲完成之後才提供給程式，甚至調換整張列表的行序。只要編號沒有變，分組就仍然一樣。這說明把事件對起來和把已對好的事件排順，是兩步不同的工作。先依編號找出同一件事，再用來源時間或每個來源自己的順序將它排好。跨機器時若時鐘沒有對齊，即使同一個編號下面，你也可能看到背景比前台更早；這種時候要先查時鐘來源，別把程式寫成遇到負等待就直接改成零。後者只是把值得追查的異常藏了起來。</p>
+<h2>加上重試，別把一次操作拆成兩個人</h2>
+<p>真實工作會重試。假設乙在第一次缺範本後，補上範本又跑一次，這次成功。使用者眼中仍是一次匯出，但維護者需要知道第一次怎麼失敗、第二次怎麼恢復。有兩個層次可以同時保留：操作編號照舊，另多一個嘗試編號或次序。於是「乙、第一次、找不到範本」和「乙、第二次、完成」不必互相覆蓋，也不會被粗略算成兩人各按了一次匯出。如果想要區分「使用者點了第二次」和「程式自己做第二次」，要在受理端決定何時配發新的操作編號，不能靠報表事後猜。</p>
+<p>在練習資料裡，先把乙的第二次嘗試補成一個開始、一個完成，再替乙每筆事件加上第一或第二次。檢查輸出時可問三句：到底受理幾份工作？總共執行幾次？最後完成幾份？前者數不同操作，中間數實際開始的嘗試，最後數每個操作是否有結果。若你只數帶有「開始」的行，缺記錄的甲便會被漏掉；若只數帶「完成」的行，可能把重複送出的一條事件錯算成第二份。將這三個數字分開後，報表和輪值討論就不會用同一個詞各說各話。</p>
+<h2>交付時保留什麼</h2>
+<p>這個例子的短編號是為了閱讀，真正系統可以採用框架維持的追蹤欄位，或從受理端產生合適的高唯一性識別碼。它應當是索引，而不是有含義的身分資料：不必把信箱、訂單內容或完整檔案名稱編進識別碼。查問題時，給同事操作時間、該編號、處理階段和一行結果；若要多附欄位，再從最能區別兩個解釋的那欄開始。這會比把整個請求原封不動貼在聊天裡更好找，也能讓下一位維護者立刻知道該從前台還是背景接手。</p>
+<p>還要列一個交接驗收：從測試頁面同時發起兩個不同工作，確認兩個操作編號確實不同，而且每個編號都能在三個階段對上。這個驗收關心的是編號有沒有沿管線傳下去，而不是日誌看起來有多熱鬧。當任一環節沒有欄位時，就從那對相鄰階段查資料傳遞；不要為了讓查詢看起來正常，而把上一筆事件的編號硬補給下一筆。那樣得到的是更整齊、卻更不可信的資料。</p>
+<p>也可以把練習整理成一張兩列的讀表卡。第一列寫「甲，受理一百，完成一百七十五，背景開始未知」；第二列寫「乙，受理一百零三，背景開始一百二十，第一輪失敗一百三十一」。按卡片來問答，甲只能算端到端用時，乙可以另外算等候時間和第一輪執行時間。由於兩個人的證據欄位不同，不應該為了報表整齊就硬做兩人背景耗時的平均。只要一筆未記錄，就讓該格保持未知，並把缺哪一段說明白。</p>
+<p>如果有人問「所有失敗是不是都因為缺範本」，這份練習也只支持一件事：這裡看到了乙的一輪失敗，且當時背景記錄把原因寫成缺範本。要把它推廣到其他問題，需要另外抽幾筆同時段的操作，核對是否同樣有背景開始、失敗理由與所用資料。最好的調查筆記會交代我們用哪一組證據得到這句話，以及下一份資料有什麼情形會讓我們改口。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://opentelemetry.io/docs/specs/otel/logs/data-model/">OpenTelemetry Logs Data Model</a></li>
+<li><a href="https://www.w3.org/TR/trace-context/">W3C Trace Context</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/synthetic-golden-file/"><small>上一篇</small>做一份以後不怕改壞的黃金樣本</a><a href="/series/two-layer-repro/"><small>下一篇</small>問題重現要寫兩層：怎麼做、怎麼知道有問題</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -4,4 +4,33 @@
 <meta property="og:title" content="DNS 查過，不代表檔案已經送出去"><meta property="og:description" content="把解析、連線與傳輸當作不同的證據層級。"><meta property="og:url" content="https://npcmike.com/series/dns-is-not-connection/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 09 / 20 · 短讀</span></p><h1>DNS 查過，不代表檔案已經送出去</h1><p class="summary">把解析、連線與傳輸當作不同的證據層級。</p><p>在合成案例中，主機查詢了 docs.example，隨後防火牆拒絕一筆連線。此時能說的是「有查詢，有拒絕」，不能說「內容已上傳」。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>解析記錄 → 連線允許？ → 傳輸證據？</code></pre></figure><p>Sysmon DNS 查詢可提供線索；連線記錄則要看環境是否收集。要估計內容外送，還得用合適的代理、服務端或資料流紀錄。TLS 之下通常不能只憑封包大小直接辨識傳輸內容。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/sysmon-events">Microsoft Learn</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/process-tree-context/"><small>上一篇</small>行程樹不是血統證明，卻是很好的問題清單</a><a href="/series/cleared-audit-log/"><small>下一篇</small>看到 Windows 安全日誌被清，先問三件事</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 09 / 20 · 短讀</span></p><h1>DNS 查過，不代表檔案已經送出去</h1><p class="summary">把解析、連線與傳輸當作不同的證據層級。</p><h2>摘要</h2>
+<p>一筆 DNS 查詢最多證明某個來源記錄了名字解析的活動，不能單靠它證明建立連線，更不能證明某份資料已經離開設備。這篇文章把名稱查詢、網路連線與應用程式活動拆成三條資料線，以保留給文件範例使用的網域與位址做比對。練習目標是在事故報告裡準確選擇「曾查詢」「有連線跡象」「存在傳輸證據」三種說法，不把每條稽核紀錄都寫成同一件事。</p>
+<h2>研究問題與背景</h2>
+<p>一次網站存取可以經過名稱解析、取得一個或多個位址、找出可用的網路路徑、建立連線，最後送出應用程式的請求或資料。每一層都可能被不同工具記錄。也有真實情境只經過其中幾層，例如瀏覽器預先解析網址、應用程式背景測試服務是否可用，或用快取中的結果繼續。名字和位址還可能是多人共用的，不能把「查詢所回覆的 IP」看成專屬於該名稱的唯一地址。這種分層雖然比直看面板慢一分鐘，卻能避免把不相干的連線通通算給同一個網域。</p>
+<p>本文的資料列假設端點時鐘與網路設備的時鐘大致對齊，各個來源的傳送時間不影響下文的事件排序。實務上若看得到的只有分散的時段，先統一時間基準，另外寫下你允許的偏差。資料裡的裝置代碼和程序識別是示意用。保留了名稱解析進行者的設備識別，也故意將部分欄位設為未知，讓你觀察查不到應用程式內容時容易犯的推論錯誤。</p>
+<h2>實作：從查詢列到三層證據表</h2>
+<p>準備一張試算表，欄名為時間、主機、行程識別、資料種類、遠端名字、遠端位址、結果。將每一類事件分別填入，同一個對象無法識別時就留待核對，不把確定和猜測混在同一欄。以下是靜態教材，不需要真的查詢網域、連線或送檔。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>09:00:01 DNS    DEV-01 proc-17  sync.example  回覆 192.0.2.35
+09:00:02 DNS    DEV-01 proc-17  cache.example 回覆無記錄
+09:00:08 FLOW   DEV-01 proc-17  192.0.2.35:443 已建立，去向 4120 位元組
+09:00:10 FLOW   DEV-02 未知     192.0.2.35:443 已建立，去向 7900 位元組
+09:00:12 APP    DEV-01 proc-17  sync.example  服務狀態請求成功，無附件
+</code></pre></figure>
+<p>先只看前兩列。第一列可以支持 DEV-01 的程序曾解析名稱並得到位址；第二列只知道嘗試解析而沒有取得記錄，不要補成「程式已連到 cache.example」。資料來自端點時，也要注意工具記錄的是程序查詢，還是網路線路上的一個 DNS 封包。若查詢結果來自快取，端點看得到活動，網路上卻未必有一筆同時刻的同名查詢。兩個工具都可能正常，記錄的層次不同。</p>
+<p>第二輪揭開流量列。DEV-01 同一行程稍後確實連到解析得到的位址，有證據說兩筆活動可能屬於同一用途，但仍沒有應用層名稱的獨立比對，也不知道那些位元組承載什麼。DEV-02 的相同位址不能直接加進 DEV-01 的傳送統計，因為設備不同，也沒有可靠的行程關聯。流量量級也不是文件長度，可能含協定訊息、重試、連線管理，甚至收集端對上下行的定義也應先核對。如果只有畫面上一個總和欄位，去找該平台如何記帳，比事後拿檔案大小硬對更可信。</p>
+<p>最後看應用程式列。這筆練習資料指出一個服務狀態請求成功，並標成無附件。它比單看流量有更多訊息，但仍只能談那一個被記錄的請求。報告可以寫「在這個有紀錄的動作中未看到附件」，不能把它擴張成全天都沒有其他上傳。若服務紀錄的狀態欄只表示接受請求，還要向服務管理者核對是否完成寫入，才能描述檔案在遠端的結果。</p>
+<h2>預期結果與驗收方式</h2>
+<p>這份表預期可分類為一筆成功解析、一筆沒有記錄的名稱查詢、兩筆通訊連線，以及一筆有內容分類的狀態請求。資料不足以確認文件已傳出。請把這句結論拆成「看到了什麼」和「哪兩種資料仍沒有」寫給同學，讓對方不用猜你是以加密流量量測來代替應用資料，還是確實有某筆檔案交接紀錄。若有人說 DEV-02 也查了同一個名字，請他指出表中哪個欄存在；找不到就保留未知，而不是為結論加一個可能看起來合理的主詞。</p>
+<p>再做一組反例：拿掉最後一列，前三種證據的層次不會因此往上升。只剩網路流量時，既不能證明送了某份檔案，也不能否定正在走沒有觀測的應用通道。另一種反例是將 DEV-01 的流量位址改為不同地址。即使端點行程和時間相同，也要考慮目標變動、服務代管、額外查詢未收錄等解釋，不能為了畫圖直接把早先的解析結果黏回這筆連線。能看到相反的資料仍然調整判斷，比在固定樣本上猜中預期結論更難。</p>
+<h2>哪些資料適合畫在同一條線？</h2>
+<p>畫報告時，把來源的名稱和擷取時間寫在圖例。有的資料中心會統一經過代管入口，看得到位址卻不知道真正伺服器；也有設備使用代理，網路邊界看到的是代理和外站的連線，不是終端本身。這時候最有用的問題是「誰與誰建立了關係」，不是「為什麼同一筆資料的主機名稱不一樣」。你可以重畫此例，把連線擷取點移到整個部門共用代理之外。路徑看起來相同，但來源裝置的資訊就可能消失，原本用裝置做的分組便不一定成立。要恢復關聯需由有權管理者提供代理自己的工作識別，不能假設所有同位址流量屬於同一應用。遇到這種情況，在圖上留虛線正是誠實，而不是畫圖失敗。</p>
+<h2>實務記錄與資料保護</h2>
+<p>要取得更高品質的證據，可以向有權的系統負責人請求應用程式稽核、已知的工作識別與伺服器處置結果，並收好本地與伺服端時間欄的原字串。若只能取得受到加密保護的通訊中介資料，應把內容類型留作未判定，不應為方便分析就任意降低設備本來的加密政策。對查詢資料也別毫無節制保存。主機的網域活動可能透露業務關係或員工使用習慣，取數範圍應以當前案件所需為準，分享前再決定哪些內部名字能保留。好的防禦文章可以用人造域名表達分層，不需要公開任何人平時連去哪裡。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc1034">RFC 1034：Domain Names Concepts and Facilities</a></li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc2606">RFC 2606：文件可用的保留網域</a></li>
+<li><a href="https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/sysmon-events">Microsoft Learn：Sysmon DNS 與 Network Connect 事件</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/process-tree-context/"><small>上一篇</small>行程樹不是血統證明，卻是很好的問題清單</a><a href="/series/cleared-audit-log/"><small>下一篇</small>看到 Windows 安全日誌被清，先問三件事</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

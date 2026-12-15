@@ -4,4 +4,59 @@
 <meta property="og:title" content="ETW 的三個角色：誰說話、誰收音、誰看報表"><meta property="og:description" content="把事件來源、追蹤工作階段和分析工具分開。"><meta property="og:url" content="https://npcmike.com/series/etw-pipeline/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 06 / 20 · 短讀</span></p><h1>ETW 的三個角色：誰說話、誰收音、誰看報表</h1><p class="summary">把事件來源、追蹤工作階段和分析工具分開。</p><p>做自己的桌面工具時，可為「開始匯入」與「完成匯入」加事件。應用程式發事件，追蹤工作階段照設定收進去，分析工具再用時間戳與關聯欄位拼回一次操作。</p><p>Windows Performance Recorder（WPR）能擷取追蹤，Windows Performance Analyzer（WPA）用來看結果。測試時先確認來源有開、時間窗覆蓋按下按鈕的時刻，再解讀「沒有事件」。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>程式的事件提供者 → 追蹤工作階段 → ETL → WPA</code></pre></figure><p>事件缺失可能是設定問題，不能直接推斷沒有執行那段程式。<a href="https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing">Microsoft ETW 概觀</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/procmon-config-fallback/"><small>上一篇</small>看見 NAME NOT FOUND，先別喊抓到 Bug</a><a href="/series/clock-anchors/"><small>下一篇</small>把兩份紀錄排在一起前，先找共同的時間錨點</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 06 / 20 · 短讀</span></p><h1>ETW 的三個角色：誰說話、誰收音、誰看報表</h1><p class="summary">把事件來源、追蹤工作階段和分析工具分開。</p><h2>摘要</h2>
+<p>在 Windows 跑一個追蹤工具，卻沒看到想查的事件。有人想拿另一個看報表的程式再試，有人則去改目標程式。這兩種修法分別站在不同的一端，本篇要先畫出事件從哪裡送、由誰選擇要收，以及誰將事件讀出來。手上沒有專門的分析工作站也可以做：先拿自己的 .NET 小程式在同一個程序內觀察兩個層級的事件，再以紙上清單把它對應到 Windows 的 ETW 追蹤工作。這樣遇上空報表，就知道要沿哪一段查起，而不是每次把所有工具都換過一遍。</p>
+<h2>問題：事件沒看到，不代表單一一端出錯</h2>
+<p>ETW 是 Windows 的事件追蹤機制。在這個機制裡，提供者是能送出事件的那一端；控制端會建立或管理追蹤工作階段，設定要啟用哪些提供者；取用端則負責讀事件，例如由工作階段即時讀取，或從先前留下的追蹤檔讀取。它們可以是不同程式，同一個工具也可能同時提供其中不止一項功能。將角色拆開的目的不是背三個英文單字，而是分辨沒有產生、沒有收錄和讀取時漏掉是三種不同問題。</p>
+<p>我常把它想成採訪。講者可能沒說這段話，記者可能在會議一半才開錄音，也可能錄音明明有，後來整理者卻選錯日期或把某人過濾掉。解法分別是請講者再講一次、調整錄音時段或設定，以及檢查整理條件。工作上若不先看缺的資料落在哪一段，常會拿到更漂亮的圖表，卻還是沒有第一手事件。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>提供者 ──事件──&gt; 追蹤工作階段 ──即時或檔案──&gt; 取用端
+                     ↑
+                 控制端設定
+</code></pre></figure>
+<h2>方法：先用一個本機接聽實驗</h2>
+<p>下面不是 Windows 工作階段的完整示範，而是拿同一個 .NET 提供者在程序內練習「開啟、篩選、讀取」的概念。準備 .NET SDK，在空目錄用 <code>dotnet new console</code> 建專案，把 <code>Program.cs</code> 換成以下內容。提供者會各送一筆資訊等級和一筆警告等級事件；接聽端依執行時參數決定要接哪一級。用這個規模先量出差異，之後去讀 Windows 的工具選項時就知道相關欄位是在控制哪個階段。</p>
+<pre tabindex="0"><code>using System;
+using System.Diagnostics.Tracing;
+
+using var reader = new ConsoleObserver();
+var level = args.Length &gt; 0 ? EventLevel.Warning : EventLevel.Informational;
+reader.EnableEvents(WorkshopTrace.Log, level);
+WorkshopTrace.Log.ImportStarted(&quot;demo-a&quot;);
+WorkshopTrace.Log.ValidationReminder(&quot;demo-a&quot;);
+
+[EventSource(Name = &quot;FieldNotes-WorkshopTrace&quot;)]
+sealed class WorkshopTrace : EventSource
+{
+    public static readonly WorkshopTrace Log = new();
+
+    [Event(1, Level = EventLevel.Informational)]
+    public void ImportStarted(string id) =&gt; WriteEvent(1, id);
+
+    [Event(2, Level = EventLevel.Warning)]
+    public void ValidationReminder(string id) =&gt; WriteEvent(2, id);
+}
+
+sealed class ConsoleObserver : EventListener
+{
+    protected override void OnEventWritten(EventWrittenEventArgs e)
+    {
+        Console.WriteLine($&quot;{e.EventSource.Name} #{e.EventId} {e.Level}&quot;);
+    }
+}
+</code></pre><p>執行 <code>dotnet run</code> 與 <code>dotnet run -- warning</code>。選的文字值不需要在命令列交給其他服務，唯一本意是第二輪帶參數以切換等級。記下兩次顯示的事件編號以及等級；你也能把提供者換成完全不打事件來對照。這個實驗中 <code>EnableEvents</code> 是程序內接聽的控制動作，不代表已經替 Windows 開了新的 ETW 工作階段。將兩件事分清楚，才能避免從終端已印出兩筆事件，誤判為另一個 ETW 檔案也應該有兩筆。</p>
+<h2>結果：提供者照送，觀測的視窗可以不同</h2>
+<p>預期第一輪會印出資訊與警告各一筆，第二輪只留下警告。兩輪用的是同一段提供者程式碼，唯一改的是接聽端的等級。可把第一個事件的等級稍改，先寫下你預測第二輪多了還是少了哪個編號，再跑對照。你會看到顯示差異不是「程式有沒有執行那一行」的充分證據；對某個輸出接聽端而言，它只代表符合當前接聽設定的那部分事件被列出。還想排除提供者根本沒有發，可以用第一輪較廣的設定作為參照，而不是憑第二輪的空白下判斷。</p>
+<p>接回 Windows 層的實務排查：若有一個追蹤檔卻沒有指定事件，先記下你要看的提供者名稱或識別、開始收錄與停止收錄的時間，以及要找的事件名稱或編號。工作階段可能啟用了不同提供者，或只採集較嚴重的事件；另有一些情況是分析工具預設篩選某一群事件。在這個階段先拆成兩份證據比較清楚：控制端記下實際啟用哪些來源，取用端記下目前篩選出來哪些欄位。一邊說「我確定有開」，另一邊說「我確定沒看到」，只要各自看的是不同層，兩句話完全可以同時成立。</p>
+<h2>如何縮小下一次追蹤</h2>
+<p>我會用一個已知一定會發生的動作當正對照，例如由自己控制的小工具按一下匯入。在追蹤開始後才按，等它完成後才停；記下時間與操作編號。若你連正對照都看不到，先核對名稱、啟用狀態、工作階段時間與處理結果。若正對照正常、問題相關那一類訊息卻不見，才移到特定事件的條件。這樣一步步縮小，比為了不漏把所有提供者都開到最詳細更容易維護；後者常見的代價是資料量大到讓人根本找不到關鍵一筆。</p>
+<p>最後做一個交班：將自己扮演的三個角色各寫一列，說明它的證據出現在哪張畫面。提供者可列它是什麼程式、哪些動作確定會發事件；控制端寫哪一組來源與等級被開啟、收錄多長；取用端寫從哪份資料讀取、是否套了欄位篩選。若資料缺少一列，就標記下一位同事應先去哪裡找。這篇的重點是把「沒有看到」轉成能查的一句話，例如「工作階段有收警告事件，我要核對資訊事件是否曾啟用」，而不是替追蹤工具貼上偶爾不工作的標籤。</p>
+<h2>同一份錄音，也能做兩個讀取對照</h2>
+<p>就算控制端確認這一輪收了某個提供者，也可以再做一個不動設定的讀取對照。留下同一份追蹤檔作為本輪材料，在報表工具先只依提供者過濾，再套額外的等級或程序條件。若第一種可看到，第二種找不到，至少知道問題正在閱讀規則，而不是要重新錄。這和前面調接聽等級的練習是不同問題：前者比較同一次採集的兩種讀法，後者比較兩次採集各自收到的事件。把來源及檔案識別留在報告，能避免不小心拿上午與下午的資料彼此對照。</p>
+<p>有時候你並不想只看一個程序，而想從使用者按鍵一路跟到背景工作。這時先問是否有欄位可以連兩端，例如工作編號，再決定是否使用相同事件時間附近的資料。光靠相鄰時間有風險，因為同一時間可能有其他工作，也可能出現緩衝或延後送達。發現讀取端顯示的先後和程式流程不合時，回頭查報表畫的是事件時間、讀取時間還是檔案匯入的次序。要說誰先做錯，先知道哪一個時間正在被標到橫軸。</p>
+<p>提交報告時也別只寫「ETW 已經有資料」。更實用的一句是「這輪保留指定提供者的兩種等級，正對照的匯入事件已出現在資料裡，目標事件仍未找到」。下一個人依此能排除哪些事情變得很清楚。若要修改工作階段，就留一份舊資料和可比較的兩個設定；在新測試中只動一項，再回看目標事件有沒有出現。對排查而言，少改一項設定通常比多裝一套工具更有意義。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing">Microsoft：About Event Tracing</a></li>
+<li><a href="https://learn.microsoft.com/en-us/dotnet/core/diagnostics/eventsource">Microsoft：.NET EventSource</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/procmon-config-fallback/"><small>上一篇</small>看見 NAME NOT FOUND，先別喊抓到 Bug</a><a href="/series/clock-anchors/"><small>下一篇</small>把兩份紀錄排在一起前，先找共同的時間錨點</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

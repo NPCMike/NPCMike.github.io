@@ -4,4 +4,49 @@
 <meta property="og:title" content="Control Flow Guard 管的是哪種呼叫？"><meta property="og:description" content="別把 Windows CFG 和反組譯器畫出的控制流程圖當成同一個東西。"><meta property="og:url" content="https://npcmike.com/series/cfg-indirect-calls/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 18 / 20 · 短讀</span></p><h1>Control Flow Guard 管的是哪種呼叫？</h1><p class="summary">別把 Windows CFG 和反組譯器畫出的控制流程圖當成同一個東西。</p><p>例如 UI 以函式指標叫出事件處理器。Windows Control Flow Guard 在有相應保護的間接呼叫路徑上限制可用目標；逆向視窗的控制流程圖則是呈現程式可能如何走過基本區塊，兩者只是碰巧縮寫相同。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>事件分派 → 間接呼叫 → 目標是不是允許的呼叫點？</code></pre></figure><p>發版稽核可以核對編譯與連結設定是否確實進入產物；對程式本身，仍要檢查函式指標初始化、有效生命週期和錯誤處理。</p><p>延伸閱讀：<a href="https://learn.microsoft.com/en-us/windows/win32/secbp/control-flow-guard">官方技術文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/relro-dynamic-loader/"><small>上一篇</small>RELRO 讓哪一段在載入後變唯讀？</a><a href="/series/assert-not-input-validation/"><small>下一篇</small>assert 為什麼不該擋外部輸入？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 18 / 20 · 短讀</span></p><h1>Control Flow Guard 管的是哪種呼叫？</h1><p class="summary">別把 Windows CFG 和反組譯器畫出的控制流程圖當成同一個東西。</p><h2>摘要</h2>
+<p>Windows 的 Control Flow Guard 常被縮寫成 CFG，容易和逆向工具畫的控制流程圖撞名。前者是編譯器和系統合作的完整性防護，後者是幫人理解路徑的圖。本文使用一個含有兩種報表格式工作的微軟編譯器範例，讓呼叫目標從合法候選中選取，再核對建置旗標和可執行檔的載入設定。重點是理解間接呼叫為什麼不同於直接呼叫、哪些欄位能支持成品宣稱，以及為什麼正常路徑跑得通也不能單獨證明所有模組都開啟同一策略。</p>
+<h2>研究問題</h2>
+<p>當一個程式透過函式指標去執行工作，編譯器與系統如何合作，辨認這類控制轉移中的合理目的地？我們不以嘗試執行錯誤指標做驗收。實驗的對照選兩種合法的報表操作，驗證輸入如何決定回呼、資料從哪裡走，以及建置產物是否宣告由系統執行需要的檢查。最少應記三件事：源碼上的間接呼叫點、工具顯示的成品防護、正常輸出。這些證據合在一起才回答「有這個功能，也知道載入時可檢查一些目的地」。</p>
+<h2>背景：呼叫位置不一定寫死目的地</h2>
+<p>直接呼叫時，程式在該處明確呼叫某個已知函式。間接呼叫則先取得某個可呼叫的參考，執行時依參考決定目的地。這在事件處理、圖形介面、工具介面與跳選不同處理函式時都很常見。用報表當例子，編好以後程式可能不知道使用者會選簡潔或完整輸出，但它事先知道這兩種處理的型別和候選來源。功能上，我們不希望為了使用防護就把每個選擇都改成完全一樣的硬編碼呼叫；真正需要的是產品的候選規則足夠明確，並在成品中留有檢查需要的資訊。</p>
+<p>控制流程防護的作用不是替每一個候選函式記住業務規則。系統能依成品標示和執行時的條件判定一些目標可不可以接收間接控制轉移，但即使目的地從系統看來可呼叫，也不等於它是此時應執行的特定產品功能。程式仍應驗證使用者選項、參數範圍與回呼的責任歸屬。不要因為編譯器報告支援 CFG，就允許輸入任意影響某張表該選哪一格。反過來，程式碼審查確認只會從兩個合法選擇分派，也不代表建置工具開了額外的保護。它們要分別檢查。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>直接：報表程式 → 已指定的標題函式
+間接：報表程式 → 根據合法選項取回呼 → 檢查可呼叫目的地 → 執行
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>使用 Visual Studio 的 x64 開發者命令提示字元，把下列原始碼存作 report.c。選擇來自是否傳有額外參數，不解析內容也不使用作為索引。透過一個獨立的分派函式，讓函式指標的角色容易看出。兩條路徑都是真的合法用途，不需要用無效指標驗收防護。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+
+typedef void (*Display)(void);
+static void brief(void) { puts(&quot;summary&quot;); }
+static void detailed(void) { puts(&quot;detailed&quot;); }
+
+__declspec(noinline) static void display(Display action) {
+    action();
+}
+
+int main(int argc, char **argv) {
+    Display mode = argc &gt; 1 ? detailed : brief;
+    (void)argv;
+    display(mode);
+    return 0;
+}
+</code></pre><pre tabindex="0"><code>cl /nologo /Od /guard:cf report.c /Fe:report.exe /link /guard:cf /DYNAMICBASE
+report.exe
+report.exe detail
+dumpbin /headers /loadconfig report.exe
+</code></pre><p>先確認不給參數印 summary，給一個參數印 detailed。再打開成品的 PE 標頭和載入配置，依微軟文件查 Guard 相關標記、CF Instrumented 與函式識別表資訊。不同版本工具顯示可以不逐字相同，以目標工具鏈的文檔為準。之所以同時寫編譯與連結旗標，是要顧到編譯器產生必要資訊與最後連結成品兩個階段，不把建置設定頁上勾選的一格當成已完成檢查。上列兩個輸出與預期欄位屬驗收表；這份文字沒有宣稱已在 Windows 安裝環境執行。</p>
+<p>若你只在其他平台擁有原始碼，能先核對它確實從兩個候選選擇，也可以整理 Windows 端應查的報告，但請把成品欄標成「待取得 Windows 工件」。通常在發行流程中，編譯器和連結器可能由不同設定來源包裝，實際輸出還可能根據 x64 或其他目標選用不同配置。遇到工具已安裝、命令列看似有旗標、成品卻沒有相符項目，先記下輸出檔案實際路徑與時間，確認不是檢查了舊資料夾裡的同名程式。</p>
+<h2>結果怎麼判讀</h2>
+<p>兩條正確的功能輸出回答「選項有沒有分派到適合的回呼」。標頭和配置中的文字則回答「這次成品有沒有留出 CFG 基礎資訊」。這兩項都需要；不能因為功能都跑得通就斷言非得有防護，也不能因為成品的標頭有標記就說帳單的分派不會出錯。防禦維護紀錄可將勾選項目分三列：想保護的成品清單；每份成品建置和實際配置；無外部資料的正常分派測試。將「工具未讀取」和「工具確認沒有」也分開，不要整欄留空由下一位工程師猜。</p>
+<p>再給同事一個簡短檢查：將簡潔版文字改為 table，詳細版保持原樣。重建後預期不給參數的結果才會改變，成品仍應保留原先配置。這個變形用兩個互相獨立的現象測資料和政策。如果發生其中一種變化沒有出現，先核對產物來源與啟動路徑。對大型程式，可用相同的思路測每一個正常候選的行為，並建立模組清單逐一檢查是否含相關屬性。</p>
+<h2>放進發行流程</h2>
+<p>一份應用程式可能由不同工作團隊的函式庫組成。啟用防護的主程式與未使用相同建置方式的模組，仍有可能一起運行；既然能執行，便不能把運行結果當覆蓋證明。把每個自家維護、需要檢查的成品列出來，為它們保留同一批發行工件和驗收日誌。如果產品環境要求指定系統版本或執行政策，再以該環境的官方資料和自己的基本驗收確認，不要拿開發機的輸出代替。最後報告要回答清楚「哪個模組、它的成品特徵、哪條正常資料路徑已驗證」。當對照都能說清楚，才值得寫成一項可以跨版本追蹤的防禦品質指標。</p>
+<p>遇到失敗報告時，另列執行狀態與載入狀態。前者告訴你使用者操作了什麼，後者說明系統看到哪個工件和模組。兩份資料對不齊時，不妨先收窄到同一台機器、同一份執行檔的案例，再將確認過的部分逐步擴大。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/en-us/windows/win32/secbp/control-flow-guard">Microsoft Learn：Control Flow Guard for platform security</a></li>
+<li><a href="https://learn.microsoft.com/en-us/cpp/build/reference/guard-enable-control-flow-guard">Microsoft Learn：MSVC /guard:cf</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/relro-dynamic-loader/"><small>上一篇</small>RELRO 讓哪一段在載入後變唯讀？</a><a href="/series/assert-not-input-validation/"><small>下一篇</small>assert 為什麼不該擋外部輸入？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

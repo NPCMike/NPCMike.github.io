@@ -4,4 +4,70 @@
 <meta property="og:title" content="先檢查能不能乘，再去算要配置多少"><meta property="og:description" content="安全檢查不是「乘完再看是否太大」，因為那時數字可能已經不可信。"><meta property="og:url" content="https://npcmike.com/series/integer-size-guard/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 08 / 20 · 短讀</span></p><h1>先檢查能不能乘，再去算要配置多少</h1><p class="summary">安全檢查不是「乘完再看是否太大」，因為那時數字可能已經不可信。</p><p>例如匯入 16 位元像素時，每個元素需 2 bytes。應先拒絕不合法的負數與過大的值，把元素個數和規格上限對齊，之後才換成記憶體大小。對無號整數，還要確認 count 不大於可表示的最大值除以元素大小。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>元素個數 → 檢查上限／可表示範圍 → 換算 bytes → 配置</code></pre></figure><p>功能測試用最小、上限、上限加一，並要求錯誤訊息反映哪個規格超限。安全檢查失敗就直接離開，不要悄悄改用截斷過的長度再往下做。</p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/span-and-length/"><small>上一篇</small>指標旁邊那個長度，單位到底是什麼？</a><a href="/series/addresssanitizer-report/"><small>下一篇</small>ASan 報告先讀哪三段？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 08 / 20 · 短讀</span></p><h1>先檢查能不能乘，再去算要配置多少</h1><p class="summary">安全檢查不是「乘完再看是否太大」，因為那時數字可能已經不可信。</p><h2>摘要</h2>
+<p>一個資料匯入介面收到列數、欄數和每格大小，要將三個整數乘起來估算總空間。常見的錯法是「乘完之後看看有沒有超過上限」。這個順序隱含假設：乘法的結果一定能在保存它的型別裡表示。若假設不成立，事後比較看見的已經不是原本的數字。本篇用明確的小型資料表預算做例子，分三層檢查：先確認參數能否接受、再確認型別能不能完成計算、最後問政策是否允許這個大小。整個實驗只回報算得出的位元組數，不申請記憶體。</p>
+<h2>研究問題</h2>
+<p>能不能在不做那一次危險的乘法之前，就知道結果是否可以表示？若可以，哪些狀態需要各自回報，而不能混成一個「大小不合法」？本文特意選擇介面將零列定義為空表、零欄則視為規格不完整，這是產品的資料契約，不是算術的普遍規則。我們會用一組小值測試正常乘積，再各造一組針對型別無法表示、超過專案預算、缺必要欄位的輸入。只做大小估算，觀察錯誤種類是否穩定；不用讓系統真正配置很大空間，更不必以崩潰作為驗收。</p>
+<h2>原理：先利用除法劃界線</h2>
+<p>把最大可表示值當作一條界線。當第二個因子是正數時，先做整數除法，可以得到第一個因子最大的可接受值。第一個因子若大於這個值，乘積必然越過界線；否則可以安全完成這次乘法。因子有二個以上，就把每一步的結果當作下一步的第一個因子依序檢查。這個推導回答的是這個型別能不能存，還沒有說應該真的配置這麼多。</p>
+<p>除法以前先處理零。以本文的小表來說，零欄與零格大小代表未提供必要規格，回報格式錯誤；若欄與格都有效，零列直接允許為空表。另一種業務也可能禁止空表，這不影響乘法公式，但必須調整入口條件與測試。至於有號來源的負數，不能丟給這個函式轉成無號再解讀：應在解析輸入時先回報無效。資料所代表的「不可能的值」、語言型別所能保存的範圍、系統願意承諾的容量，各有負責的地方。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>輸入規格 → 可表示？ → 專案預算？ → 交出估算值
+   否 ↓        否 ↓           否 ↓
+ 格式不符   乘積放不下      超過容量政策
+</code></pre></figure>
+<h2>操作步驟</h2>
+<p>以下以 C++17 實作。每個乘法都走同一個小工具，不共享任何計算前的未初始化輸出。使用 size_t 的最大值，而不是假設工作電腦是某個特定 ABI。程式用二進位的一百零二十四位元組作預算，設得小便於驗算。輸出分類保留型別範圍與業務預算的差別，讓未來調查的人知道哪個原因先成立。</p>
+<pre tabindex="0"><code>#include &lt;cassert&gt;
+#include &lt;cstddef&gt;
+#include &lt;limits&gt;
+
+enum class Verdict { ok, invalid, cannot_store, over_budget };
+
+bool try_mul(std::size_t x, std::size_t y, std::size_t&amp; out) {
+    const auto max = std::numeric_limits&lt;std::size_t&gt;::max();
+    if (y != 0 &amp;&amp; x &gt; max / y) return false;
+    out = x * y;
+    return true;
+}
+
+Verdict estimate(std::size_t rows, std::size_t columns,
+                 std::size_t bytes_per_cell, std::size_t&amp; result) {
+    if (columns == 0 || bytes_per_cell == 0) return Verdict::invalid;
+    std::size_t cells = 0;
+    std::size_t bytes = 0;
+    if (!try_mul(rows, columns, cells) ||
+        !try_mul(cells, bytes_per_cell, bytes)) return Verdict::cannot_store;
+    if (bytes &gt; 1024) return Verdict::over_budget;
+    result = bytes;
+    return Verdict::ok;
+}
+
+int main() {
+    std::size_t n = 0;
+    assert(estimate(12, 3, 8, n) == Verdict::ok &amp;&amp; n == 288);
+    assert(estimate(32, 4, 8, n) == Verdict::ok &amp;&amp; n == 1024);
+    assert(estimate(33, 4, 8, n) == Verdict::over_budget);
+    assert(estimate(0, 4, 8, n) == Verdict::ok &amp;&amp; n == 0);
+    assert(estimate(3, 0, 8, n) == Verdict::invalid);
+    const auto max = std::numeric_limits&lt;std::size_t&gt;::max();
+    assert(estimate(max, 2, 1, n) == Verdict::cannot_store);
+    assert(estimate(max, 1, 2, n) == Verdict::cannot_store);
+}
+</code></pre><pre tabindex="0"><code>c++ -std=c++17 -Wall -Wextra sizes.cpp -o sizes
+./sizes
+</code></pre><p>第一個測試校準一般結果，十二乘三乘八為二百八十八。再看剛好等於預算和剛過預算的兩列；這兩個結果在效果上差很多，但宣告中的第三個值只支持同樣的格大小。接著跑兩個使用型別最大值的案例。第一組會在算格數時被拒絕，第二組格數本身可表示，直到乘上每格大小才觸發判定。兩組同時保留，才能驗證程式真的在每一步做檢查，而不是只有最好想到的第一個乘法做了判斷。</p>
+<h2>結果怎麼判讀</h2>
+<p>本機 GCC 的 C++17 建置以零結束，列出的七個檢查全部通過。</p>
+<p>若程式成功執行但沒有輸出，是因為所有檢查都使用 assert；在這個測試建置中不關掉斷言。功能本體不是用 assert 擋使用者輸入，而是明確傳回分類，即使在正常出貨設定中也要保持同樣的錯誤路徑。若希望在自動化報告一眼看到原因，可以為每列加上可讀的名稱，再用測試框架的相等比較取代測試主程式中的斷言。不要因為失敗狀態沒有更動 n，就把 n 當成新結果。介面的資料契約是只有成功才寫入新值，其他情況應依分類處理。可再加一個測試，用特殊起始值檢查失敗沒有誤修改輸出欄位。</p>
+<p>另一種值得核對的結果，是等於最大可表示值卻仍安全完成乘法。以單位因子一來看，最大值乘一應可表示；但業務預算仍會拒絕。這組案例能抓出比較運算把相等誤當大於的錯。如果程式原來把兩種錯誤混在一起，這個測試可能一直顯示「拒絕」而看不出哪個判斷少了一格。讓類別成為驗收的一部分，能在調整型別、改寫資料格式或移動預算設定時看出變更的實際範圍。</p>
+<h2>應用到其他容量計算</h2>
+<p>範例只有三個乘法因子，但真實資料表還可能有表頭、對齊、填補和壓縮後的原始長度。每多一個計算步驟，都應問這一步是不是用對單位、執行前可否證明能表示。加上表頭時先問還有多少空間可用，而不是想當然直接加。近似的實作也不該以單筆最大值去保證批次一定安全；多筆資料會累加，同一個函式每次答「可以」並不等於整批可配置。當容量政策由呼叫的環境提供時，將它寫成有名稱的設定，使測試能分別核對不同層的門檻。</p>
+<p>最後，把估算的結果當作配置以前值得信任的一個數字，不當成成功配置的保證。系統資源可能在估算與真正申請之間發生變化，也可能在低於應用程式門檻的時候拒絕要求。把「這個數字有效」、「允許嘗試」和「實際已取得資源」寫成三個狀態，日後讀日誌時才不會將先前的成功估算寫成後來的分配成功。也能幫助你設計簡單而有辨別力的單元測試，不必借助任何故障輸入去拖垮測試環境。</p>
+<h2>驗收練習：把容量政策搬到呼叫端</h2>
+<p>將一百零二十四改成參數，讓測試呼叫者能用六十四的預算驗收縮小空間的情形。安排兩組都能用整數表示的輸入，其中一組剛好是六十四、另一組超出一格；再加一組零列，確認是否仍符合空表約定。若某個呼叫者允許大表、另一個只允許預覽小表，兩者應保留相同的算術檢查，只有容量附近的案例產生不同結果。最後寫一段不包含實際資料內容的記錄，只列列數、欄數、每格大小、採用的預算及判定，讓交班的人能照著查哪一層需要修改。</p>
+<h2>參考資料</h2>
+<ul>
+<li><a href="https://wiki.sei.cmu.edu/confluence/display/c/INT30-C.+Ensure+that+unsigned+integer+operations+do+not+wrap">SEI CERT C：INT30-C，避免無號運算回繞</a></li>
+<li><a href="https://eel.is/c++draft/numeric.limits">C++ 標準工作草案：numeric_limits</a></li>
+</ul>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/span-and-length/"><small>上一篇</small>指標旁邊那個長度，單位到底是什麼？</a><a href="/series/addresssanitizer-report/"><small>下一篇</small>ASan 報告先讀哪三段？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>

@@ -4,4 +4,44 @@
 <meta property="og:title" content="找到「完成」字串之後，怎麼確認真的用到它？"><meta property="og:description" content="自製匯出工具有「完成」與「正在儲存」兩個訊息。"><meta property="og:url" content="https://npcmike.com/series/reverse-strings-xrefs/">
 <link rel="stylesheet" href="/series/series.css"></head>
 <body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 13 / 20 · 短讀</span></p><h1>找到「完成」字串之後，怎麼確認真的用到它？</h1><p class="summary">自製匯出工具有「完成」與「正在儲存」兩個訊息。</p><figure><figcaption>圖 1 · 文中示意</figcaption><pre tabindex="0"><code>字串位置 → 引用位置 → 控制條件 → 實際輸出</code></pre></figure><p>自製匯出工具有「完成」與「正在儲存」兩個訊息。兩者都可以從檔案讀到，但是否顯示，得看引用它的區塊在什麼時候執行。也可能經過資料表間接取得，甚至是沒使用的舊資料。從直接引用查起，最後跑一次會成功和一次會取消的自家測試，記下觀測到的是哪條路。</p><p><a href="https://docs.hex-rays.com/getting-started/basic-usage">參考文件</a></p></article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-pseudocode-check/"><small>上一篇</small>反編譯看起來像 C，能直接當成原始碼嗎？</a><a href="/series/reverse-unknown-function-names/"><small>下一篇</small>把 sub_401000 改名之前，先寫下哪三句？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
+<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 13 / 20 · 短讀</span></p><h1>找到「完成」字串之後，怎麼確認真的用到它？</h1><p class="summary">自製匯出工具有「完成」與「正在儲存」兩個訊息。</p><h2>摘要</h2>
+<p>看到執行檔裡的文字，像是拿到一張線索卡。它能指出下一步到哪裡看，卻不能獨立證明程式曾顯示這段字。本文建立一個只有兩種狀態的教學程式，故意保留一段永遠不印出的訊息，再把「檔案包含字串」「某處引用字串」「這次執行顯示字串」分開驗證。最後用同一段訊息可能被多處共用的例子，說明為什麼查交叉引用時不能只挑第一筆。</p>
+<h2>研究問題：你到底想判斷哪件事？</h2>
+<p>逆向筆記寫「發現提示字串」應該補一句自己怎麼發現的。是從純文字掃描器看見連續的可列印字元？是從反組譯圖看見某條指令取得它的地址？還是從一次操作看見終端真的輸出？這些都可以是好的觀察，但互相不能替代。一個測試用訊息可能被編進成品卻沒有可行的執行路徑；一個函式可取得訊息地址也可能只傳給別人，最後決定不用它。若問的是「哪個輸入能顯示這句話」，必須至少有一項關於實際輸出的觀察，而不是把檔案字串表當成畫面記錄。</p>
+<h2>操作步驟：設計一個有反例的小程式</h2>
+<p>建立自製的狀態工具。參數 ready 表示資料已好，其他情況表示等候；第三段文字只是這個程式不會輸出的標記。使用英文字是讓基礎的字串掃描器也能看見；分析中文時，另外需要核對工具是否支持該字串的編碼。保留第三段可測試「有字串就有輸出」這個說法是不是太強。</p>
+<pre tabindex="0"><code>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+const char marker[] = &quot;offline-training-only&quot;;
+
+int main(int argc, char **argv) {
+    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;ready&quot;) == 0)
+        puts(&quot;pipeline-complete&quot;);
+    else
+        puts(&quot;pipeline-waiting&quot;);
+    return 0;
+}
+</code></pre><pre tabindex="0"><code>cc -O0 -g status.c -o status
+strings status | grep -E &#x27;pipeline-|offline-training-only&#x27;
+objdump -d status
+readelf -p .rodata status
+./status ready
+./status hold
+</code></pre><p>第一步保留字串工具的輸出，記錄找到了哪幾句。若你還需要精確定位，加上可回報檔案偏移的工具旗標，或用十六進位檢視器核對。這一步只證明那些位元組被找到，不推論編譯器把它們放在哪個業務函式。用反組譯器或區段報表時先注意座標種類；擷取的檔案偏移不一定等於反組譯視窗上的地址。把不同座標寫在不同欄，再利用實際區段表換算比對。</p>
+<p>第二步找到兩個輸出點前如何準備要傳入的值。不同架構及載入方式可能使用不同的定址方法。以桌面 x86-64 常見的輸出為例，你可能看見用相對於目前指令的位置計算出某個字串區段的地址。讀者只需要找「哪一行準備了這個地址」「下一步傳去哪裡」，不必硬背每個工具印出的偏移。遇到透過指標表或中介函式傳遞的資料，可以逐段標註：第一步引用了指標表，第二步從表裡讀出某個項目，第三步將結果交給輸出函式。不要把中間取得地址的地方，直接寫成終點顯示訊息的地方。</p>
+<figure><figcaption>圖 1 · 操作示意</figcaption><pre tabindex="0"><code>檔案有字串 → 有可對上的指令或資料引用 → 某次操作真的印出
+觀察位元組     靜態縮小候選位置          記錄輸入和實際輸出
+</code></pre></figure>
+<p>第三步用 ready 和 hold 各跑一次。前者預期顯示完成，後者預期顯示等待；第三段不應出現。把終端的輸入輸出分別抄下，再回到圖確認應對到哪一個輸出點。如果看到字串工具印出了第三段，但終端沒有，就得到一個對「發現字串即見到功能」的反例。若你的工具鏈沒有保留第三段，也別造數字補表；記事指出此次成品沒有找到它，再對照使用的工具選項與符號表是否一致。</p>
+<h2>結果怎麼判讀</h2>
+<p>一段字可能會被多個呼叫共用。有些編譯器會將相同文字合併成同一份常值，此時從該處往外看會有不只一個候選使用點。設計第二個可核對的情境：把 ready 分支裡的輸出函式移到一個自製函式 report，再讓另一個功能也呼叫 report。這時訊息地址可能只在 report 那裡出現，但有兩個前置路徑可以抵達它。所以在報告中不能以「只有一個直接交叉引用」推論「只有一處功能會印出」。靜態的引用點提供的是搜尋起點，接下來還要標出它有哪些呼叫者。</p>
+<p>也可能遇到相反情況：靜態引用清單沒有列出預期位置，但程式確實印出文字。先問它是不是執行時拼出來、從資源載入，或由格式化輸出把多段字接成一段。比如把 pipeline 與 complete 拆成兩個詞，再用一個分隔符組起來。字串工具如果只在成品上找完整句，可能一無所獲；終端卻仍可得到完整句。這不是工具一定失靈，而是你搜的物件和執行時呈現的物件不同。改用局部有辨識度的片段，或從輸出呼叫回追參數，能補到原本沒有的線索。</p>
+<h2>中文字串與證據紀錄</h2>
+<p>中文顯示「完成」時，最好留下本次使用的是哪一種編碼，以及你看到的是原始位元組還是工具已轉為可讀文字。不同工具處理窄字元、寬字元或帶零的資料的方法不一定相同。用一份已知內容的小樣本測過搜尋設定，再把相同設定套到其他輸出，可以避免把編碼問題誤寫成程式沒用該訊息。在筆記最後寫三句：找到哪段位元組；從哪些可觀察的位置指向它；哪些操作確實顯示過它。拿不出第三句時，留空比寫「所以一定有這個功能」可靠。</p>
+<h2>實作對照：區分走過輸出點與碰到輸出錯誤</h2>
+<p>也可以只改一個行為：從每次都列印錯誤訊息，改成先計數、達到第三次時才列印。為了在小模型裡測，可以在同一次行程用自製測試迴圈呼叫三次，不必安排其他外部輸入。這時字串在檔案中的位置和直接引用的數量可能沒有你預想的差異，終端的輸出時機卻不一樣。測試前先寫出第一、第二、第三次各自應該觀察的輸出。若你只看第三次完成了沒有，就無法檢查前兩次是否提早印出。這個小對照把「誰替這句話準備資料」和「什麼時候決定送出」變成兩項分開的問題。</p>
+<p>如果把輸出改寫到檔案，還須分清楚取得地址、呼叫輸出介面與資料確實落到檔案三個時點。狀態報告可以先保留檔案名稱與建立時的條件，再寫自己是否真的讀回報表。這裡不是要求每份短筆記都附一個大型測試，只是提醒讀者：結論越靠近「實際發生」，越需要後續觀察支持，不能只看前面那條地址引用。</p>
+<h2>參考文件</h2>
+<p><a href="https://sourceware.org/binutils/docs/binutils/strings.html">GNU strings 手冊</a> 說明位元組掃描和編碼選項；<a href="https://docs.hex-rays.com/getting-started/basic-usage">Hex-Rays 基本操作</a> 可查交叉引用視圖。可再用一份自己的小程式比較直接使用字串與經中介函式傳遞的差異。這不是為了使分析依賴獨家工具，而是練習用兩條不同來源的證據交叉確認同一句話。</p>
+</article><nav class="neighbors" aria-label="同系列文章"><a href="/series/reverse-pseudocode-check/"><small>上一篇</small>反編譯看起來像 C，能直接當成原始碼嗎？</a><a href="/series/reverse-unknown-function-names/"><small>下一篇</small>把 sub_401000 改名之前，先寫下哪三句？</a></nav></main><footer>NPCMike · 技術筆記</footer></body></html>
