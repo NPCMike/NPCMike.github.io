@@ -3,8 +3,8 @@
 <title>隔離、刪除和拔網路，不是三個版本的同一件事 · NPCMike</title><meta name="description" content="從目標選手段，更容易保住證據和營運。"><link rel="canonical" href="https://npcmike.com/series/quarantine-or-delete/">
 <meta property="og:title" content="隔離、刪除和拔網路，不是三個版本的同一件事"><meta property="og:description" content="從目標選手段，更容易保住證據和營運。"><meta property="og:url" content="https://npcmike.com/series/quarantine-or-delete/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 03 / 20 · 研究教學</span></p><h1>隔離、刪除和拔網路，不是三個版本的同一件事</h1><p class="summary">從目標選手段，更容易保住證據和營運。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 03 / 20 · 研究教學</span></p><h1>隔離、刪除和拔網路，不是三個版本的同一件事</h1><p class="summary">從目標選手段，更容易保住證據和營運。</p><h2>摘要</h2>
 <p>一個可疑檔案出現後，刪掉它、讓安全產品接管檔案、切斷設備的網路，解決的是三件不同的事。要選哪個動作，得知道現在造成風險的是檔案、已經啟動的行程、還是設備與其他服務的連線。本篇把一張虛構工單改成決策練習，比較各種動作在阻止影響、保存證據、恢復營運上的差異。練完後，讀者應能清楚說出「我隔離了什麼」和「什麼還沒有被控制」，而不是交出一句沒有邊界的「已處理」。</p>
 <h2>問題與工作模型</h2>
 <p>安全面板上寫了「已隔離」，主管問共享資料是不是安全了。問題在於，這裡可能指的是檔案已由防毒產品移入隔離區，也可能是端點設備只能和管理端維持有限連線。第一種是控制一個物件，第二種是控制一個通訊邊界。兩種措施都可能有價值，但若你沒先問面板指的是哪一種，很容易把局部改善當成整個事故已停止。切網也不會讓同一台電腦的儲存裝置突然停止寫入，尤其不能靠「遠端連不上」判定本機動作自然結束。</p>

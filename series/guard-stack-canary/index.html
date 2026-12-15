@@ -3,8 +3,8 @@
 <title>Stack canary 是警報器，不是記憶體安全本身 · NPCMike</title><meta name="description" content="有保護不表示程式沒有問題；沒發出警報也不代表沒有越界。"><link rel="canonical" href="https://npcmike.com/series/guard-stack-canary/">
 <meta property="og:title" content="Stack canary 是警報器，不是記憶體安全本身"><meta property="og:description" content="有保護不表示程式沒有問題；沒發出警報也不代表沒有越界。"><meta property="og:url" content="https://npcmike.com/series/guard-stack-canary/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 14 / 20 · 研究教學</span></p><h1>Stack canary 是警報器，不是記憶體安全本身</h1><p class="summary">有保護不表示程式沒有問題；沒發出警報也不代表沒有越界。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 14 / 20 · 研究教學</span></p><h1>Stack canary 是警報器，不是記憶體安全本身</h1><p class="summary">有保護不表示程式沒有問題；沒發出警報也不代表沒有越界。</p><h2>摘要</h2>
 <p>團隊看見執行檔有 stack protector，容易在檢查表寫下「堆疊安全」。這個結論超過了該機制承諾的範圍：編譯器在符合條件的函式加入守衛，發現不一致時走故障路徑，並不因此替每一次資料讀寫確認界線。本篇使用一個只會正常複製兩個字元的本機練習，比對兩種都開防護的正常建置。驗收的對象是編譯選項、有沒有對應防護證據、合法輸入的輸出是否一致，不靠製造錯誤寫入或強迫程式出現警報。</p>
 <h2>研究問題</h2>
 <p>若同一個檔案的兩個函式，一個只有簡單整數運算，另一個使用區域陣列，兩者都會得到相同的防護嗎？答案必須連同所選策略與實際產物一起看。本文比較 GCC 的強化選擇策略與所有函式策略，不把任何示意例子寫成產品普遍遵守的結論。工作拆成三欄：預期功能、建置政策、可驗證的防護證據。測試只用有效輸入直走正常路徑，因此通過只表示功能沒有受到建置政策的影響，不能宣稱所有錯誤的寫入都會被發現。</p>

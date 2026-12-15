@@ -3,8 +3,8 @@
 <title>交接一份檔案時，順手交接它的指紋 · NPCMike</title><meta name="description" content="用 SHA-256 把檔名與實際內容分開。"><link rel="canonical" href="https://npcmike.com/series/artifact-manifest/">
 <meta property="og:title" content="交接一份檔案時，順手交接它的指紋"><meta property="og:description" content="用 SHA-256 把檔名與實際內容分開。"><meta property="og:url" content="https://npcmike.com/series/artifact-manifest/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 04 / 20 · 研究教學</span></p><h1>交接一份檔案時，順手交接它的指紋</h1><p class="summary">用 SHA-256 把檔名與實際內容分開。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 04 / 20 · 研究教學</span></p><h1>交接一份檔案時，順手交接它的指紋</h1><p class="summary">用 SHA-256 把檔名與實際內容分開。</p><h2>摘要</h2>
 <p>團隊在聊天裡交接 <code>export.csv</code>。兩星期後，兩台電腦上都有這個檔名、檔案大小也一樣，但算出來的總金額差一百元。到底是分析程式的錯，還是讀到不同的檔案？這篇做一個只改一個字元的資料交接實驗，拿檔名、大小和 SHA-256 依次比較，再用清冊把來源、產生時間與閱讀方式也交給下一個人。實驗最後會刻意把一份資料弄混；讀者不必相信這篇文章，光看兩邊印出的結果就能指出是哪一段交接出了問題。</p>
 <h2>問題與準備</h2>
 <p>檔名是人用來找東西的標籤。兩個資料夾都能有一份叫「最終版」的檔案，改名也不會改底下的位元組。大小則是檔案裡有多少位元組，同樣長的內容可以完全不同。這兩項很適合拿來找候選，但很難回答「你讀的是不是我當時讀的內容」。我們要加一個用內容計算的辨識碼，讓遠端的同事不需要重新理解整份表格，就能先回答版本有沒有對上。</p>

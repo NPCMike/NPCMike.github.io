@@ -3,8 +3,8 @@
 <title>同一份 C，Debug 和 Release 為什麼長得像兩個程式？ · NPCMike</title><meta name="description" content="用一個固定算式加一個小 helper 做對照。"><link rel="canonical" href="https://npcmike.com/series/reverse-debug-and-release/">
 <meta property="og:title" content="同一份 C，Debug 和 Release 為什麼長得像兩個程式？"><meta property="og:description" content="用一個固定算式加一個小 helper 做對照。"><meta property="og:url" content="https://npcmike.com/series/reverse-debug-and-release/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 09 / 20 · 研究教學</span></p><h1>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</h1><p class="summary">用一個固定算式加一個小 helper 做對照。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 09 / 20 · 研究教學</span></p><h1>同一份 C，Debug 和 Release 為什麼長得像兩個程式？</h1><p class="summary">用一個固定算式加一個小 helper 做對照。</p><h2>摘要</h2>
 <p>一段十行的 C 原始碼，低最佳化時常能逐行對到組合語言；開啟最佳化後，有的變數看不見，有的函式好像消失，好幾行的算術被壓成一條指令。本文用一個小型總額計算程式，把「最佳化等級」和「是否產生除錯資訊」分開。比較同一份來源的四組輸出，再用固定輸入核對應保留的結果。目標是避免把工具畫面差異誤認成功能差異，並建立遇到「最佳化掉了」時仍能繼續分析的順序。</p>
 <h2>研究問題：Debug 和 Release 不等於兩個單獨的開關</h2>
 <p>建置介面常把設定包成 Debug 和 Release，方便一鍵切換。這兩組通常同時改變最佳化、除錯資訊、巨集和連結配置。情況變複雜的是，不同專案對這兩個名字的定義不必相同。有人把 Release 也保留符號，有人拿 Debug 開著部分最佳化。若只記下兩個按鈕的名字，看到一個變數不見時，就無法知道是因為最佳化、符號不在檔案、還是來源真的被條件編譯換掉。</p>

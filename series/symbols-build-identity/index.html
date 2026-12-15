@@ -3,8 +3,8 @@
 <title>崩潰位址不夠，先確定你拿到同一份符號 · NPCMike</title><meta name="description" content="版本文字相同，不能保證建置產物和符號能正確對上。"><link rel="canonical" href="https://npcmike.com/series/symbols-build-identity/">
 <meta property="og:title" content="崩潰位址不夠，先確定你拿到同一份符號"><meta property="og:description" content="版本文字相同，不能保證建置產物和符號能正確對上。"><meta property="og:url" content="https://npcmike.com/series/symbols-build-identity/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 13 / 20 · 研究教學</span></p><h1>崩潰位址不夠，先確定你拿到同一份符號</h1><p class="summary">版本文字相同，不能保證建置產物和符號能正確對上。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 13 / 20 · 研究教學</span></p><h1>崩潰位址不夠，先確定你拿到同一份符號</h1><p class="summary">版本文字相同，不能保證建置產物和符號能正確對上。</p><h2>摘要</h2>
 <p>同一個函式名稱出現在兩份建置中，不代表它位在同一個地址，也不表示裡面的程式碼一樣。分析故障時，若用另一版程式的符號套在目前位址上，工具可能印出一個看似熟悉的函式名，卻把調查帶往不相干的地方。本篇使用兩份本機可執行檔，保持產品名字一樣，只改一個自訂建置標記與加總運算。接著對照檔案內的識別資料和外部分離符號，練習建立能檢查出配錯版本的報告。程式沒有故障，卻可以安全驗證故障調查最容易忽略的前置步驟。</p>
 <h2>研究問題</h2>
 <p>如果一份事故紀錄只有執行檔名和行號，分析者怎麼知道眼前的符號是不是來自同一次建置？本篇要區分產品版本字串、內容雜湊、連結器提供的建置識別與執行時載入座標。前兩項適合溝通和檔案核對，建置識別對工具挑選符號有用，載入座標則回答事故發生時該模組放在哪。這幾項不是互相替代；在重跑實驗時請保留一張有這些欄位的清單，並明確標出哪些欄位來自執行時、哪些來自磁碟檔案。</p>

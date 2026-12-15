@@ -3,8 +3,8 @@
 <title>電腦開得起來，不代表事件已經收尾 · NPCMike</title><meta name="description" content="用一份恢復驗收證據，避免把隔離解除當結案。"><link rel="canonical" href="https://npcmike.com/series/restore-acceptance/">
 <meta property="og:title" content="電腦開得起來，不代表事件已經收尾"><meta property="og:description" content="用一份恢復驗收證據，避免把隔離解除當結案。"><meta property="og:url" content="https://npcmike.com/series/restore-acceptance/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 18 / 20 · 研究教學</span></p><h1>電腦開得起來，不代表事件已經收尾</h1><p class="summary">用一份恢復驗收證據，避免把隔離解除當結案。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 18 / 20 · 研究教學</span></p><h1>電腦開得起來，不代表事件已經收尾</h1><p class="summary">用一份恢復驗收證據，避免把隔離解除當結案。</p><h2>摘要</h2>
 <p>災後還原常讓人先看登入畫面，只要系統開得起來就擔心耽誤業務，想馬上接回原網路。但系統啟動、資料可信、權限一致和工作流可用，是四個需要分開驗收的事項。本文以人造的訂單資料作練習，對照還原前寫下的驗收條件與實際可查結果。讀者會做出一張含預期時間點、抽查結果、逐步開放與回滾條件的驗收表，而不是只有「已恢復」的一個框。</p>
 <h2>研究問題與背景</h2>
 <p>備份說明「成功完成」，通常只代表那次備份作業依系統定義成功。你還不能從那個畫面推知知道如何恢復、備份涵蓋的時段到哪裡、有多少設定需要另外重建。某些資料表可能另用其他系統保存，某些登入或通知功能仰賴外部身分與資料匯出服務。備份重整若只拉回了檔案，服務仍可能危險地使用舊權限；登入若恢復，資料又可能缺少當日某些交易。同時要考慮系統可能和事件前同樣有問題，因此應依實際狀況評估在已知健康的環境中建置，而不是把未經檢查的整部設備直接放回原處。</p>

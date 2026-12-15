@@ -3,8 +3,8 @@
 <title>Git diff 的兩點和三點，差一個點差在哪 · NPCMike</title><meta name="description" content="先確定你比較的是兩個版本，還是分支自己做的事。"><link rel="canonical" href="https://npcmike.com/series/diff-endpoints/">
 <meta property="og:title" content="Git diff 的兩點和三點，差一個點差在哪"><meta property="og:description" content="先確定你比較的是兩個版本，還是分支自己做的事。"><meta property="og:url" content="https://npcmike.com/series/diff-endpoints/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 03 / 20 · 研究教學</span></p><h1>Git diff 的兩點和三點，差一個點差在哪</h1><p class="summary">先確定你比較的是兩個版本，還是分支自己做的事。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 03 / 20 · 研究教學</span></p><h1>Git diff 的兩點和三點，差一個點差在哪</h1><p class="summary">先確定你比較的是兩個版本，還是分支自己做的事。</p><h2>摘要</h2>
 <p>團隊有個很常見的誤會：功能分支的作者只有新增一份檔案，評審卻說他把主分支的文件刪掉了。兩邊甚至可以各自貼出真的 Git 輸出。這篇用三個提交還原那個場景，不靠記憶背指令，而是先回答一個具體問題：比較兩個分支的現況，跟檢查功能分支從共同起點累積的改動，為什麼應該用不同的指令？做完會留下兩組可核對的檔案清單，也會知道遇到刪除標記時，怎麼分辨是方向選錯，還是真的有人刪了檔案。</p>
 <h2>問題與假設</h2>
 <p>先假設兩位同事各做了一件事。小楊在主分支新增退款說明，小周在功能分支新增匯出鍵盤操作說明。兩人都從同一天的版本開始，沒有互相取用對方分支。在這個情境裡，若拿主分支今天的資料夾放左邊、功能分支今天的資料夾放右邊，退款說明確實只在左邊。差異工具只好把它標成「從左到右會消失」。然而這和「小周下了一次刪除檔案的命令」是兩件事。前者描述兩個快照，後者是關於改動歷史的主張。</p>

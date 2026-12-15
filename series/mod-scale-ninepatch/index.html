@@ -3,8 +3,8 @@
 <title>按鈕拉長，為什麼圓角也跟著變胖？ · NPCMike</title><meta name="description" content="用九宮格拉伸保住 UI 的角和邊。"><link rel="canonical" href="https://npcmike.com/series/mod-scale-ninepatch/">
 <meta property="og:title" content="按鈕拉長，為什麼圓角也跟著變胖？"><meta property="og:description" content="用九宮格拉伸保住 UI 的角和邊。"><meta property="og:url" content="https://npcmike.com/series/mod-scale-ninepatch/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 12 / 20 · 研究教學</span></p><h1>按鈕拉長，為什麼圓角也跟著變胖？</h1><p class="summary">用九宮格拉伸保住 UI 的角和邊。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 12 / 20 · 研究教學</span></p><h1>按鈕拉長，為什麼圓角也跟著變胖？</h1><p class="summary">用九宮格拉伸保住 UI 的角和邊。</p><h2>摘要</h2>
 <p>把一張有圓角的按鈕圖拉寬，以容納繁中的長字串，結果圓角也被拉成扁長的橢圓。這篇用自製的三十二乘二十四像素按鈕說明九宮格縮放：哪些部分固定，哪些只延伸一個方向，最後用尖角、小尺寸和不同縮放比的例子，檢查遊戲介面是把素材畫歪，還是對畫面尺寸本來就有矛盾的要求。</p>
 <h2>問題：空間不夠，應該先改哪個地方？</h2>
 <p>把整張圖用同一個倍率拉到新尺寸，做出來的按鈕會有寬度，但連圓角、邊框、浮雕或陰影都一起變形。對左右都有特殊圖案的按鈕尤其明顯：左邊點綴原本是圓形，拉寬就變成一條橡皮筋。遊戲內常希望不同文字長度都使用同樣的底圖，所以要先辨識你想拉的是「內容容器」還是「美術圖案」。前者能接受中間多出空白，後者的角落仍應保留原本的筆畫。</p>

@@ -3,8 +3,8 @@
 <title>Wasm 的匯出名字怎麼對到函式本體？ · NPCMike</title><meta name="description" content="自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。"><link rel="canonical" href="https://npcmike.com/series/reverse-wasm-function-indices/">
 <meta property="og:title" content="Wasm 的匯出名字怎麼對到函式本體？"><meta property="og:description" content="自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。"><meta property="og:url" content="https://npcmike.com/series/reverse-wasm-function-indices/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 16 / 20 · 研究教學</span></p><h1>Wasm 的匯出名字怎麼對到函式本體？</h1><p class="summary">自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 16 / 20 · 研究教學</span></p><h1>Wasm 的匯出名字怎麼對到函式本體？</h1><p class="summary">自建模組可以對外暴露叫 greet 的函式；模組內呼叫通常看函式索引。</p><h2>摘要</h2>
 <p>拿一個 WebAssembly 模組去看匯出一覽，會看到函式名稱和索引；切到程式碼區段，卻只看到模組自身定義的函式。兩處出現的「第一個」不見得是同一件事。本文用一個包含一個外部輸入與兩個內部函式的小模型，跟著匯出名稱找到對應的函式索引、型別與函式體，最後再添加一筆不屬於函式的匯入做對照。練習重點是始終標明用哪一種索引，而不是把所有數字放到同一排任意加減。</p>
 <h2>背景：先分出三張清單</h2>
 <p>匯出清單用名字找東西。它告訴宿主，模組把某個名字連到一種實體與索引。函式索引空間則依序包含匯入的函式和模組定義的函式。至於 Code 區段，其內容只提供這個模組自己定義的函式體，不需要為外部提供的函式留空殼。這三張清單可以關聯，卻不能忽略各自的範圍。</p>

@@ -3,8 +3,8 @@
 <title>中文進了 CSV 就變問號，應該先打開哪裡？ · NPCMike</title><meta name="description" content="先核對檔案位元組，再調整試算表匯入選項。"><link rel="canonical" href="https://npcmike.com/series/csv-text-encoding/">
 <meta property="og:title" content="中文進了 CSV 就變問號，應該先打開哪裡？"><meta property="og:description" content="先核對檔案位元組，再調整試算表匯入選項。"><meta property="og:url" content="https://npcmike.com/series/csv-text-encoding/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 08 / 20 · 研究教學</span></p><h1>中文進了 CSV 就變問號，應該先打開哪裡？</h1><p class="summary">先核對檔案位元組，再調整試算表匯入選項。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 08 / 20 · 研究教學</span></p><h1>中文進了 CSV 就變問號，應該先打開哪裡？</h1><p class="summary">先核對檔案位元組，再調整試算表匯入選項。</p><h2>摘要</h2>
 <p>收到一份有中文品名的 CSV，試算表裡卻顯示成問號。第一個動作如果是另存新檔，你可能把原本還好的資料也改壞。這篇用同一張小表製造三種肉眼看起來相似、實際上完全不同的情況：原始位元組沒壞、匯入的人選錯編碼，以及寫檔的人已把中文替換成問號。最後檢查的不是「哪一個編輯器能亮出中文」，而是哪條路徑還能得到使用者本來寫的品名，並且把欄位和價格也完整讀出來。</p>
 <h2>問題：畫面上看到的，不一定在檔案裡</h2>
 <p>文字編碼是一套對照方式：程式先有「茶」這個字符，存成位元組；讀取程式再照某套方式把位元組變回字符。這兩端只要選的是不同的對照表，畫面就可能不對。此時原始中文還藏在檔案裡，讀錯的人可以改選編碼。但有一種情況來得更早：寫檔的人選了一套裝不下中文字的編碼，並且把無法表示的字直接替換。若「茶」真的已經寫成問號，以後再怎麼換讀法，也無法單憑那一個字元知道原先是茶、米還是其他東西。</p>

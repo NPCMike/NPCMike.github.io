@@ -3,8 +3,8 @@
 <title>FF 跟 01 比，怎麼會有兩個答案？ · NPCMike</title><meta name="description" content="cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。"><link rel="canonical" href="https://npcmike.com/series/reverse-signed-compare/">
 <meta property="og:title" content="FF 跟 01 比，怎麼會有兩個答案？"><meta property="og:description" content="cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。"><meta property="og:url" content="https://npcmike.com/series/reverse-signed-compare/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 11 / 20 · 研究教學</span></p><h1>FF 跟 01 比，怎麼會有兩個答案？</h1><p class="summary">cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 11 / 20 · 研究教學</span></p><h1>FF 跟 01 比，怎麼會有兩個答案？</h1><p class="summary">cmp 只設置旗標，後面的條件碼決定怎麼讀旗標。</p><h2>摘要</h2>
 <p>有一張八位元的資料表，左欄記 FF，右欄記 01。左邊到底比右邊大還是小？如果試著把資料先解出一個固定答案，往往會漏掉欄位是有號還是無號。本篇先用兩種規格各自計算，再將這個差異放回一個有門檻的判斷。接著以自製 C 程式比較兩個函式的輸出，說明為什麼不能只看一條比較指令，就替整個欄位定案。讀者做完後，又能知道哪些樣本特別適合挑來驗證手頭的反組譯猜測。</p>
 <h2>研究問題：把欄位寬度也寫下來</h2>
 <p>十六進位的 FF 是兩個十六進位數字，代表八個位元全為一。當它是一個八位元無號數，所有位置按正權重相加，得到二百五十五。當它是八位元雙補數，最高位提供負的一百二十八權重，其餘位元加起來一百二十七，結果是負一。01 在兩種解讀下都是一。這不是資料把自己變成了兩個版本，而是比較規則指定了兩種不同排序。若你從檔案看來的是 FF，還沒有確定比較會用八、十六或三十二位，就別先假定符號位是這八個位元裡最左邊那個。</p>

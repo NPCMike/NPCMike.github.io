@@ -3,8 +3,8 @@
 <title>勒索事件不是先找解密器，先讓損害別擴大 · NPCMike</title><meta name="description" content="用守方角色想清楚保護共享儲存、備份與關鍵服務。"><link rel="canonical" href="https://npcmike.com/series/ransomware-first-decisions/">
 <meta property="og:title" content="勒索事件不是先找解密器，先讓損害別擴大"><meta property="og:description" content="用守方角色想清楚保護共享儲存、備份與關鍵服務。"><meta property="og:url" content="https://npcmike.com/series/ransomware-first-decisions/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 17 / 20 · 研究教學</span></p><h1>勒索事件不是先找解密器，先讓損害別擴大</h1><p class="summary">用守方角色想清楚保護共享儲存、備份與關鍵服務。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 17 / 20 · 研究教學</span></p><h1>勒索事件不是先找解密器，先讓損害別擴大</h1><p class="summary">用守方角色想清楚保護共享儲存、備份與關鍵服務。</p><h2>摘要</h2>
 <p>同事突然說共享資料開不了，還在一部電腦上看到勒索字樣。這一刻最有價值的工作，是核對影響面、依權限展開適當遏止、保存已確定的資料，並讓業務人員了解恢復優先順序。猜勒索家族、尋找解密工具可能是後續工作，但不該卡住這三項決策。以下用一個虛構公司及三個系統的桌上案例，練習如何帶著不完整的證據做可追蹤的決定。</p>
 <h2>問題：第一份快報回答誰的問題？</h2>
 <p>資安要知道資料是否仍在改動，資訊部要知道哪些服務可以暫時隔開，資料所有人關心能不能繼續作業。這些是同一事件的不同問題，不能由一張檔案畫面全部回答。任何人如果一上來就說「已經找到勒索群」，即使他說得對，也沒有告訴你分享目錄上還剩多少未受影響的資料。先建事件紀錄，以系統對日常工作的重要性和損害是否持續作為初步排序，而不是依哪個告警名稱比較嚇人。</p>

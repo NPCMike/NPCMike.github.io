@@ -3,8 +3,8 @@
 <title>10 個 Mod 都覺得自己只跑一點點 · NPCMike</title><meta name="description" content="先量一幀花在哪，再決定要快取還是改事件。"><link rel="canonical" href="https://npcmike.com/series/mod-performance/">
 <meta property="og:title" content="10 個 Mod 都覺得自己只跑一點點"><meta property="og:description" content="先量一幀花在哪，再決定要快取還是改事件。"><meta property="og:url" content="https://npcmike.com/series/mod-performance/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 17 / 20 · 研究教學</span></p><h1>10 個 Mod 都覺得自己只跑一點點</h1><p class="summary">先量一幀花在哪，再決定要快取還是改事件。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 17 / 20 · 研究教學</span></p><h1>10 個 Mod 都覺得自己只跑一點點</h1><p class="summary">先量一幀花在哪，再決定要快取還是改事件。</p><h2>摘要</h2>
 <p>自製遊戲只裝一個模組時順暢，裝到十個便每隔幾秒停一下。這篇不猜是哪一個作者寫得差，而是用一個固定場景和合成幀時間帳本，分別觀察穩定耗時、首次載入及週期性尖峰。再比較逐幀掃描與事件觸發，找出哪些工作值得移走、哪些不能為了數字好看就擅自跳過。</p>
 <h2>問題：平均不慢，為什麼還是感覺停頓？</h2>
 <p>每個畫面約十六毫秒的作品，假如平常很快，但隔一段時間就有一次四十毫秒，人會明顯察覺節奏不穩。整分鐘平均值可能只有十一毫秒，於是報表和遊戲體感開始衝突。若只留每秒平均幀率，你甚至不知道是每十台機器都有一次大停頓，還是其中一台幾乎整分鐘都卡住。量化時應保留單幀資料，也要分開進門時的首次資源載入與已經在原地玩一分鐘後的穩定操作。</p>

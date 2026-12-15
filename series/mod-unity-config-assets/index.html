@@ -3,8 +3,8 @@
 <title>Unity 的 ScriptableObject 適合存什麼？ · NPCMike</title><meta name="description" content="用自製關卡解釋固定設定和進行中狀態的差異。"><link rel="canonical" href="https://npcmike.com/series/mod-unity-config-assets/">
 <meta property="og:title" content="Unity 的 ScriptableObject 適合存什麼？"><meta property="og:description" content="用自製關卡解釋固定設定和進行中狀態的差異。"><meta property="og:url" content="https://npcmike.com/series/mod-unity-config-assets/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 08 / 20 · 研究教學</span></p><h1>Unity 的 ScriptableObject 適合存什麼？</h1><p class="summary">用自製關卡解釋固定設定和進行中狀態的差異。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 08 / 20 · 研究教學</span></p><h1>Unity 的 ScriptableObject 適合存什麼？</h1><p class="summary">用自製關卡解釋固定設定和進行中狀態的差異。</p><h2>摘要</h2>
 <p>兩名角色都用同一把木劍，場景出了一個奇怪的狀況：其中一人攻擊幾次，另一人的劍也變鈍。這篇在自製 Unity 練習場拆解資產、執行期狀態和存檔之間的分工。用一份 ScriptableObject 保存木劍的預設值，讓每個角色擁有各自的當下耐久，再設計三個驗收案例，檢查設定是共享的，變動則各自保存。</p>
 <h2>問題：同一個資產看起來像複製了兩份</h2>
 <p>設計師把同一個木劍資產拖到兩個角色身上，畫面分別出現兩把木劍。但兩個角色參考的設定可以指向同一個 ScriptableObject，不會因為畫面上有兩個物件就自動產生兩份資料。共用的好處是一次改預設攻擊值，兩個角色就能使用同一套物品定義。缺點是如果你把某個角色目前的耐久寫回那份資產，另一位持有者也會讀到同一個變更。問題不是要放棄共享，而是先決定哪些內容應該共享。</p>

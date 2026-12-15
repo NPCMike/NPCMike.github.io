@@ -3,8 +3,8 @@
 <title>重播是影片，還是一串指令？ · NPCMike</title><meta name="description" content="解釋輸入重播的好處，以及它何時會失去同步。"><link rel="canonical" href="https://npcmike.com/series/mod-replay-events/">
 <meta property="og:title" content="重播是影片，還是一串指令？"><meta property="og:description" content="解釋輸入重播的好處，以及它何時會失去同步。"><meta property="og:url" content="https://npcmike.com/series/mod-replay-events/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 09 / 20 · 研究教學</span></p><h1>重播是影片，還是一串指令？</h1><p class="summary">解釋輸入重播的好處，以及它何時會失去同步。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 09 / 20 · 研究教學</span></p><h1>重播是影片，還是一串指令？</h1><p class="summary">解釋輸入重播的好處，以及它何時會失去同步。</p><h2>摘要</h2>
 <p>單機遊戲要分享一段三十秒的操作表現，可以存成影片、輸入紀錄或狀態快照。三者看似都叫「重播」，實際承諾不同。這篇做一個自製的二維練習場，讓小車在十格跑道上前進，將按鍵放在固定的模擬步中，再刻意調換輸入時間，驗證究竟可以從重播資料回答哪一類問題。</p>
 <h2>問題：你要看畫面，還是要重做一局？</h2>
 <p>如果目標是讓朋友看最後一圈如何甩尾，影片很方便。它不依賴遊戲引擎，播放器能開就能看。但若是要知道「上一圈到底在哪一步按下煞車」，從畫面只能猜，因為圖像未必足以辨別真實的輸入。輸入重播可以回答這一題，前提是遊戲知道每筆輸入在哪一個固定的步驟生效，也知道當時用了哪套規則。改了加速度或地圖，同一串按鍵不一定能開到原來的位置；要重播的是當時的規則，不是任意新版本都能懂的通用命令。</p>

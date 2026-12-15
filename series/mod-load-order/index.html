@@ -3,8 +3,8 @@
 <title>兩個 Mod 都改同一件裝備，誰說了算？ · NPCMike</title><meta name="description" content="讓載入順序固定，衝突能查得到原因。"><link rel="canonical" href="https://npcmike.com/series/mod-load-order/">
 <meta property="og:title" content="兩個 Mod 都改同一件裝備，誰說了算？"><meta property="og:description" content="讓載入順序固定，衝突能查得到原因。"><meta property="og:url" content="https://npcmike.com/series/mod-load-order/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 04 / 20 · 研究教學</span></p><h1>兩個 Mod 都改同一件裝備，誰說了算？</h1><p class="summary">讓載入順序固定，衝突能查得到原因。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 04 / 20 · 研究教學</span></p><h1>兩個 Mod 都改同一件裝備，誰說了算？</h1><p class="summary">讓載入順序固定，衝突能查得到原因。</p><h2>摘要</h2>
 <p>自製單機遊戲《沿岸工坊》允許玩家裝入數個資料型模組。甲模組把工作手套的耐久改成二十，乙模組把它改成五十。玩家沒換任何檔案，只換了載入順序，看到的手套就不一樣。這篇把模組的相依關係、衝突和裁決分開，做一個最小的合併器，讓玩家看得見每個值是怎麼來的。</p>
 <h2>研究問題：為什麼照資料夾排序不夠？</h2>
 <p>原型通常先列出資料夾，讀到檔案就把字典合進去。五分鐘可以做完，但它混在一起決定了三件事：先讀誰、後讀誰，以及發現兩份資料不一致時要不要回報。Windows 上解壓順序跟另一台機器不一樣，玩家可能遇到不同結果。即使改成字母排序，結果的確比較穩定，玩家仍看不出某個值為什麼由名稱比較晚的模組拿走。如果這個模組又依賴名稱較晚的套件，字母順序甚至會讓相依項目在使用者之前才初始化。</p>

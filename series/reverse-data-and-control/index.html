@@ -3,8 +3,8 @@
 <title>程式跑哪裡，值又去哪裡？ · NPCMike</title><meta name="description" content="玩具購物車達門檻就打九折，無論如何最後都顯示總計。"><link rel="canonical" href="https://npcmike.com/series/reverse-data-and-control/">
 <meta property="og:title" content="程式跑哪裡，值又去哪裡？"><meta property="og:description" content="玩具購物車達門檻就打九折，無論如何最後都顯示總計。"><meta property="og:url" content="https://npcmike.com/series/reverse-data-and-control/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 06 / 20 · 研究教學</span></p><h1>程式跑哪裡，值又去哪裡？</h1><p class="summary">玩具購物車達門檻就打九折，無論如何最後都顯示總計。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 06 / 20 · 研究教學</span></p><h1>程式跑哪裡，值又去哪裡？</h1><p class="summary">玩具購物車達門檻就打九折，無論如何最後都顯示總計。</p><h2>摘要</h2>
 <p>反組譯圖上能看見哪些路會合流，但「到達同一行」不表示手上拿的值都相同。追執行路徑叫控制流，追每個值從哪裡來、在哪裡被更新，則是資料流。本文用一個小型讀值校正函式分別畫兩張圖。接著刻意引入輸入驗證、複製與覆寫，檢查某個回傳值到底依賴哪些輸入。最後把兩張圖放進同一份筆記，讓讀者能指明目前是一個有證據的結論、某條分支下的結論，還是仍需要補其他線索的猜測。</p>
 <h2>研究問題：同一行回傳的是哪個來源？</h2>
 <p>情境是一個桌上型溫度記錄器。它收到儀器的原始整數讀值與增益設定，最近一筆可用資料被整理成預設值。當儀器讀值可信且開啟校正，就使用原始讀值扣掉偏移；儀器可信但未開啟校正，就使用原始讀值；不可信時直接使用預設值。選完值才乘上正的倍率。這只是算術模型，資料單位與範圍由我們自己決定。</p>

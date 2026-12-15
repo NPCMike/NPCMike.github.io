@@ -3,8 +3,8 @@
 <title>版本很多、回歸在哪一版？先做一個能打勾的測試 · NPCMike</title><meta name="description" content="二分找回歸版之前，要處理不穩定的結果。"><link rel="canonical" href="https://npcmike.com/series/merge-bisect-notes/">
 <meta property="og:title" content="版本很多、回歸在哪一版？先做一個能打勾的測試"><meta property="og:description" content="二分找回歸版之前，要處理不穩定的結果。"><meta property="og:url" content="https://npcmike.com/series/merge-bisect-notes/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 16 / 20 · 研究教學</span></p><h1>版本很多、回歸在哪一版？先做一個能打勾的測試</h1><p class="summary">二分找回歸版之前，要處理不穩定的結果。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 16 / 20 · 研究教學</span></p><h1>版本很多、回歸在哪一版？先做一個能打勾的測試</h1><p class="summary">二分找回歸版之前，要處理不穩定的結果。</p><h2>摘要</h2>
 <p>文字工具上個版本會保留設定，這個版本卻每次都恢復預設值。兩版中間有幾十筆提交，你不想一天打開幾十次程式猜哪次改壞。這篇從兩個已確認的端點出發，在自製的小倉庫植入一個能用布林結果判定的行為，再讓 Git 用二分方式挑版本。最後回到找到的第一個壞點，分別跑它和它的上一版。要回答的是「哪個提交首先帶出我們定義的症狀」，不是「輸出了誰的名字就把錯算給誰」。</p>
 <h2>問題：搜尋之前先定義找的是什麼</h2>
 <p>「新版本壞了」不容易測，因為同一版本有人成功、有人失敗，使用者又可能說的是兩個不同問題。這裡把問題明確化：給定相同的兩色選項，工具的唯一輸出應是較早儲存的藍色。拿同一個判斷去驗證起點與終點，起點能過、終點過不了，才有理由在中間找分界。若不能穩定分成兩個端點，先不要啟動歷史搜尋。可以先固定測試資料、清掉共用快取或寫一個對具體輸出做判斷的小程式。</p>

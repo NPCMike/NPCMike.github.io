@@ -3,8 +3,8 @@
 <title>事件排錯順序：先分清發生時間和收到時間 · NPCMike</title><meta name="description" content="同一筆事件有不止一個時間，晚到不等於晚發生。"><link rel="canonical" href="https://npcmike.com/series/event-time-vs-arrival/">
 <meta property="og:title" content="事件排錯順序：先分清發生時間和收到時間"><meta property="og:description" content="同一筆事件有不止一個時間，晚到不等於晚發生。"><meta property="og:url" content="https://npcmike.com/series/event-time-vs-arrival/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 06 / 20 · 研究教學</span></p><h1>事件排錯順序：先分清發生時間和收到時間</h1><p class="summary">同一筆事件有不止一個時間，晚到不等於晚發生。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 06 / 20 · 研究教學</span></p><h1>事件排錯順序：先分清發生時間和收到時間</h1><p class="summary">同一筆事件有不止一個時間，晚到不等於晚發生。</p><h2>摘要</h2>
 <p>有一則檔案事件在平台的畫面比登入事件早出現，實際發生卻可能晚幾分鐘。事件時間記錄的是來源聲稱事情何時發生；抵達時間則記錄資料在哪一站被接收。兩個時鐘分別反映事件與資料管道，不應互換。本篇用四筆手寫事件做時區統一、排序和延遲計算，展示如何把畫面看起來合理的時間線修正成能逐筆核對的紀錄。最後用同分同秒與兩台時鐘不同步的情境，檢查哪些因果不能靠排序得出。</p>
 <h2>問題與基本概念</h2>
 <p>應變工作裡，你可能從端點取得 UTC 格式的時間，又從客服系統拿到台灣時間，還有人在訊息寫「九點左右」。如果整份筆記只留一欄時間，每新增一條來源，這欄的意思就可能跟著改。就算大家在同一時區，事件發生、寫進本機緩衝區、收集器取走、後端完成索引，也未必落在同一秒。先看欄位資訊再決定排列方式。只有一個時間字串的來源不夠解答所有問題，留未知比拿中央平台最新入庫時間硬填好。</p>

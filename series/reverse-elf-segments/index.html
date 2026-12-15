@@ -3,8 +3,8 @@
 <title>ELF 的 Segment 跟 Section 差在哪？ · NPCMike</title><meta name="description" content="自己編一個只有三行輸出的程式。"><link rel="canonical" href="https://npcmike.com/series/reverse-elf-segments/">
 <meta property="og:title" content="ELF 的 Segment 跟 Section 差在哪？"><meta property="og:description" content="自己編一個只有三行輸出的程式。"><meta property="og:url" content="https://npcmike.com/series/reverse-elf-segments/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 02 / 20 · 研究教學</span></p><h1>ELF 的 Segment 跟 Section 差在哪？</h1><p class="summary">自己編一個只有三行輸出的程式。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 02 / 20 · 研究教學</span></p><h1>ELF 的 Segment 跟 Section 差在哪？</h1><p class="summary">自己編一個只有三行輸出的程式。</p><h2>摘要</h2>
 <p>把一個 ELF 檔交給工具列出 Section，會看見程式碼、資料、符號與除錯資訊；改看 Segment，卻只剩少量描述區間的紀錄。兩張表沒有互相矛盾，它們只是為了不同階段而設計。本文編譯一個只回傳小整數的程式，從程式碼區段一路對照到載入區間，再把已初始化資料、零初始化資料及除錯資訊分開。讀完可以自己用工具輸出回答：「這個東西佔的是哪一種空間？我眼前看的數字又是哪張表的座標？」</p>
 <h2>問題設定：先決定要回答哪個階段</h2>
 <p>如果你要找編譯器把哪些函式放在一起，或工具是否能讀到行號，應先讀 Section Header Table。它從檔案組成的角度，把映像切成讓編譯器、連結器、除錯器和其他工具容易辨認的資料。載入器則關心哪些檔案位元組要映射到記憶體、映射完成需要多少空間、區間採何種權限。這些資訊主要從 Program Header Table 取得。表裡的每條紀錄也未必都是要載入的區間；先找型別為 LOAD 的紀錄，再依問題查看其他型別。</p>

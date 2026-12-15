@@ -3,8 +3,8 @@
 <title>看得到函式名稱，為什麼看不到參數名？ · NPCMike</title><meta name="description" content="玩具程式裡有個 scale。"><link rel="canonical" href="https://npcmike.com/series/reverse-symbols-and-types/">
 <meta property="og:title" content="看得到函式名稱，為什麼看不到參數名？"><meta property="og:description" content="玩具程式裡有個 scale。"><meta property="og:url" content="https://npcmike.com/series/reverse-symbols-and-types/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 10 / 20 · 研究教學</span></p><h1>看得到函式名稱，為什麼看不到參數名？</h1><p class="summary">玩具程式裡有個 scale。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 10 / 20 · 研究教學</span></p><h1>看得到函式名稱，為什麼看不到參數名？</h1><p class="summary">玩具程式裡有個 scale。</p><h2>摘要</h2>
 <p>「檔案有符號」聽起來像除錯器已掌握原始碼，其實只知道有一些名字可供工具查找。知道 assemble 是函式的名字，和知道某個參數叫 quantity、它佔幾個位元組、在某條指令當下放在哪裡，是不同層級的資料。本文用同一個小程式建出三份 ELF 檔，分辨執行碼、符號表與除錯資訊。接著用一個看似合理但錯誤的參數推測，示範有原始型別和沒有原始型別時，筆記的措辭應該怎麼不同。</p>
 <h2>研究問題：名字找得到，能推論到哪一層？</h2>
 <p>編譯器為了把一個檔案引用的名稱接到另一個檔案的定義，可以留下符號紀錄。紀錄通常能標明名稱、符號的類別，以及對應的值或位址條件。這不等於它附上整份宣告，也不表示參數名稱與區域變數的生命期一併存在。除錯格式則另外描述原始位置、型別以及變數位置等線索；它和一般符號表可能共存，也可以獨立地被去除或外置。執行需要的部分動態符號另有用途，且並不是每個函式名稱都會進入動態符號表。</p>

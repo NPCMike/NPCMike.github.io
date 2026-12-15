@@ -3,8 +3,8 @@
 <title>靜態卡住時，怎麼設計能推翻自己猜測的小實驗？ · NPCMike</title><meta name="description" content="函式看似把數字封頂在 10。"><link rel="canonical" href="https://npcmike.com/series/reverse-falsifiable-lab/">
 <meta property="og:title" content="靜態卡住時，怎麼設計能推翻自己猜測的小實驗？"><meta property="og:description" content="函式看似把數字封頂在 10。"><meta property="og:url" content="https://npcmike.com/series/reverse-falsifiable-lab/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#reverse">← 返回逆向工程</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 20 / 20 · 研究教學</span></p><h1>靜態卡住時，怎麼設計能推翻自己猜測的小實驗？</h1><p class="summary">函式看似把數字封頂在 10。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">逆向工程 <span>· 20 / 20 · 研究教學</span></p><h1>靜態卡住時，怎麼設計能推翻自己猜測的小實驗？</h1><p class="summary">函式看似把數字封頂在 10。</p><h2>摘要</h2>
 <p>分析卡住不一定要看更多組合語言。有時候最省力的下一步，是設計一組讓兩種說法得出不同預期的輸入。本篇以自製圖檔摘要工具為例：它在畫面印出一個寬度數字，但你還不確定它是直接讀標頭，還是依照像素資料算出來的。文章先把兩種假說寫成可檢查的預測，再製作對照資料和觀察表。目標是讓每次測試都能縮小解釋的範圍，即使結果證明自己猜錯，也有東西可交班。</p>
 <h2>研究問題：哪一項觀察能讓你改口？</h2>
 <p>先假設教學格式的文字紀錄包括 width、rows、payload 三種欄位；payload 中包含以逗號分隔的單行數值，本篇設定 rows 固定為一。摘要工具只印出代表寬度的數字。初始樣本把標頭寬度設三，後方正好三個數，所以印出三同時符合兩種解釋。一，格式工具只採用 width；二，它會數 payload 的欄位再決定。還有第三種可能：先比對兩種資料，不一致就拒絕。這些說法都能解釋初始樣本，因此重跑十遍得到三，不會增加你區分它們的能力。</p>

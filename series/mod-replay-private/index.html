@@ -3,8 +3,8 @@
 <title>分享遊戲重播前，先問它記了什麼 · NPCMike</title><meta name="description" content="治理自己的重播資料，避免無意中分享本機資訊。"><link rel="canonical" href="https://npcmike.com/series/mod-replay-private/">
 <meta property="og:title" content="分享遊戲重播前，先問它記了什麼"><meta property="og:description" content="治理自己的重播資料，避免無意中分享本機資訊。"><meta property="og:url" content="https://npcmike.com/series/mod-replay-private/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#mods">← 返回遊戲 Mod</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 19 / 20 · 研究教學</span></p><h1>分享遊戲重播前，先問它記了什麼</h1><p class="summary">治理自己的重播資料，避免無意中分享本機資訊。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">遊戲 Mod <span>· 19 / 20 · 研究教學</span></p><h1>分享遊戲重播前，先問它記了什麼</h1><p class="summary">治理自己的重播資料，避免無意中分享本機資訊。</p><h2>摘要</h2>
 <p>自己做的單機解謎遊戲允許把重播傳給朋友；作者後來發現測試資料裡還夾著存檔名稱、私人的文字備註和電腦資料夾位置。這篇從一份自製的事件紀錄建立「本機除錯」與「公開重播」兩條輸出，設計允許欄位、測試資料和查核畫面。目標是分享玩法所需的資訊，不把玩家沒打算分享的資料帶出去。</p>
 <h2>問題：匯出是分享精確選出的資料，還是整台電腦的影子？</h2>
 <p>遊戲重播要還原一段操作，通常需要使用哪個地圖版本、從哪個狀態開始、每一步按了什麼。原始除錯資料則會紀錄更多東西，例如當時開的是哪個本機檔案、調整參數的文字備註或錯誤堆疊。這些紀錄對作者查問題很方便，但分享玩法不需要知道它們。若把整份除錯匯出直接交給好友，玩家大概只是選了「讓朋友看到我怎麼走」，卻順手把電腦上取得素材的位置也給出去。功能名稱和實際行為不一致，往往比畫面中少掉一個濾鏡更令人不放心。</p>

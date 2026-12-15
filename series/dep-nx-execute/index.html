@@ -3,8 +3,8 @@
 <title>DEP／NX 在保護什麼？跟唯讀有什麼差別？ · NPCMike</title><meta name="description" content="能寫、能讀和能執行是不同的權限，並非有記憶體就能執行。"><link rel="canonical" href="https://npcmike.com/series/dep-nx-execute/">
 <meta property="og:title" content="DEP／NX 在保護什麼？跟唯讀有什麼差別？"><meta property="og:description" content="能寫、能讀和能執行是不同的權限，並非有記憶體就能執行。"><meta property="og:url" content="https://npcmike.com/series/dep-nx-execute/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#pwn">← 返回Pwn 基礎與防禦</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 15 / 20 · 研究教學</span></p><h1>DEP／NX 在保護什麼？跟唯讀有什麼差別？</h1><p class="summary">能寫、能讀和能執行是不同的權限，並非有記憶體就能執行。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">Pwn 基礎與防禦 <span>· 15 / 20 · 研究教學</span></p><h1>DEP／NX 在保護什麼？跟唯讀有什麼差別？</h1><p class="summary">能寫、能讀和能執行是不同的權限，並非有記憶體就能執行。</p><h2>摘要</h2>
 <p>看到資料區「不可執行」和「不可寫入」時，很多人以為只是兩種描述同一件事的說法。實際上，兩者約束的是完全不同的允許動作。一段資料可以讀寫卻不允許成為指令；程式碼通常可執行和讀取，但不允許隨意寫入。本文用一份只有兩筆計算的小型程式建立靜態檔案證據，區分讀、寫、執行三個權限的用途，並解釋為什麼不能光看一個檔案的安全標記就聲稱所有執行階段記憶體都符合期待。</p>
 <h2>研究問題</h2>
 <p>作業系統說某頁不可執行，是否等同任何函式都不能修改其內容？反過來，某一塊是唯讀，為什麼還能在那裡執行程式？我們的對照以同一份成品中的程式碼、只讀常數、可寫狀態三類資料出發。先查成品寫出的載入描述，再把每種功能的必要權限拿來核對。驗收不執行資料內容、不探索機制繞過，重點在辨認報告從哪一層拿到資訊，以及合理的產品政策是否與成品相符。</p>

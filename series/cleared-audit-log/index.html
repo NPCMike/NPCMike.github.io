@@ -3,8 +3,8 @@
 <title>看到 Windows 安全日誌被清，先問三件事 · NPCMike</title><meta name="description" content="事件 1102 是調查起點，不是攻擊定罪書。"><link rel="canonical" href="https://npcmike.com/series/cleared-audit-log/">
 <meta property="og:title" content="看到 Windows 安全日誌被清，先問三件事"><meta property="og:description" content="事件 1102 是調查起點，不是攻擊定罪書。"><meta property="og:url" content="https://npcmike.com/series/cleared-audit-log/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#defense">← 返回惡意程式防禦特別篇</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 10 / 20 · 研究教學</span></p><h1>看到 Windows 安全日誌被清，先問三件事</h1><p class="summary">事件 1102 是調查起點，不是攻擊定罪書。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">惡意程式防禦特別篇 <span>· 10 / 20 · 研究教學</span></p><h1>看到 Windows 安全日誌被清，先問三件事</h1><p class="summary">事件 1102 是調查起點，不是攻擊定罪書。</p><h2>摘要</h2>
 <p>追查 Windows 設備時，如果安全事件紀錄出現清除提示，不要急著把它當成某種攻擊的證明，也不要因為執行者是熟悉的身分就略過。比較好的方法是依序核對：是哪一個資料通道被清、有哪些事前副本可能仍在、當時的帳號與工作是否能對上。這篇文章採五筆人造事件做調查演練，說明如何確認判讀的時間邊界，而不做任何會改動原有日誌的操作。</p>
 <h2>背景與研究問題</h2>
 <p>Windows 安全稽核事件 1102 表示系統安全稽核日誌被清除，並可提供與執行此動作相關的主體識別。它不是一個可以代替其他通道紀錄的萬用警示，不能歸因至所有日誌，也不能用來直接判決主體的意圖。維護變更、機器重建或不尋常的活動都值得透過其他資料核對。另一方面，事件檢視器裡的列表變短也不必然代表清除，還可能是篩選條件、資料滾動保留、轉送範圍調整或收集空窗。限定事件語意與你看到的畫面相符，是這個練習的第一個問題。</p>

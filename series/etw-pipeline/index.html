@@ -3,8 +3,8 @@
 <title>ETW 的三個角色：誰說話、誰收音、誰看報表 · NPCMike</title><meta name="description" content="把事件來源、追蹤工作階段和分析工具分開。"><link rel="canonical" href="https://npcmike.com/series/etw-pipeline/">
 <meta property="og:title" content="ETW 的三個角色：誰說話、誰收音、誰看報表"><meta property="og:description" content="把事件來源、追蹤工作階段和分析工具分開。"><meta property="og:url" content="https://npcmike.com/series/etw-pipeline/">
 <link rel="stylesheet" href="/series/series.css"></head>
-<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主選單"><a href="/posts/">原有文章</a><a href="/series/">技術系列</a><a href="/about/">關於</a></nav></div></header>
-<main id="main" class="reader"><p class="back"><a href="/series/#field">← 返回研究實務</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 06 / 20 · 研究教學</span></p><h1>ETW 的三個角色：誰說話、誰收音、誰看報表</h1><p class="summary">把事件來源、追蹤工作階段和分析工具分開。</p><h2>摘要</h2>
+<body><a class="skip" href="#main">跳到內容</a><header class="top"><div><a class="brand" href="/">NPCMike</a><nav aria-label="主要導覽"><a href="/">首頁</a><a href="/posts/">文章</a><a href="/tags/">分類</a><a href="/about/">關於</a></nav></div></header>
+<main id="main" class="reader"><p class="back"><a href="/posts/">← 返回全部文章</a></p><article class="entry"><p class="eyebrow">研究實務 <span>· 06 / 20 · 研究教學</span></p><h1>ETW 的三個角色：誰說話、誰收音、誰看報表</h1><p class="summary">把事件來源、追蹤工作階段和分析工具分開。</p><h2>摘要</h2>
 <p>在 Windows 跑一個追蹤工具，卻沒看到想查的事件。有人想拿另一個看報表的程式再試，有人則去改目標程式。這兩種修法分別站在不同的一端，本篇要先畫出事件從哪裡送、由誰選擇要收，以及誰將事件讀出來。手上沒有專門的分析工作站也可以做：先拿自己的 .NET 小程式在同一個程序內觀察兩個層級的事件，再以紙上清單把它對應到 Windows 的 ETW 追蹤工作。這樣遇上空報表，就知道要沿哪一段查起，而不是每次把所有工具都換過一遍。</p>
 <h2>問題：事件沒看到，不代表單一一端出錯</h2>
 <p>ETW 是 Windows 的事件追蹤機制。在這個機制裡，提供者是能送出事件的那一端；控制端會建立或管理追蹤工作階段，設定要啟用哪些提供者；取用端則負責讀事件，例如由工作階段即時讀取，或從先前留下的追蹤檔讀取。它們可以是不同程式，同一個工具也可能同時提供其中不止一項功能。將角色拆開的目的不是背三個英文單字，而是分辨沒有產生、沒有收錄和讀取時漏掉是三種不同問題。</p>
